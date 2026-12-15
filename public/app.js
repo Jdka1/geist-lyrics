@@ -24,7 +24,7 @@ function setFont(font) { if (![...fontChoice.options].some(option => option.valu
 fontChoice.addEventListener('change', () => setFont(fontChoice.value));
 try { setFont(localStorage.getItem('geist-font') || 'sans'); } catch { setFont('sans'); }
 const sizeChoice = document.querySelector('#size-choice'), sizeValue = document.querySelector('#size-value');
-function setSize(value) { const size = Math.max(60, Math.min(160, Number(value) || 100)); sizeChoice.value = size; sizeValue.textContent = `${size}%`; document.body.style.setProperty('--lyric-size', size / 100); try { localStorage.setItem('geist-size', size); } catch {} requestAnimationFrame(() => { centerLine(); const view = el.lyrics.querySelector('.word-display'); if (view) view.dataset.word = ''; }); }
+function setSize(value) { const size = Math.max(60, Math.min(300, Number(value) || 100)); sizeChoice.value = size; sizeValue.textContent = `${size}%`; document.body.style.setProperty('--lyric-size', size / 100); try { localStorage.setItem('geist-size', size); } catch {} requestAnimationFrame(() => { centerLine(); const view = el.lyrics.querySelector('.word-display'); if (view) view.dataset.word = ''; }); }
 sizeChoice.addEventListener('input', () => setSize(sizeChoice.value));
 try { setSize(localStorage.getItem('geist-size') || 100); } catch { setSize(100); }
 const caseChoice = document.querySelector('#case-choice');
