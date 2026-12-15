@@ -75,3 +75,4 @@ body[data-word-blink=blink] .word-strip .word-current{animation:word-blink .32s 
 body[data-word-blink=pulse] .word-strip .word-current{animation:word-pulse .4s ease-out}
 @keyframes word-blink{0%{opacity:.1}100%{opacity:1}}@keyframes word-pulse{0%{filter:brightness(1)}35%{filter:brightness(2.4)}100%{filter:brightness(1)}}
 @media(prefers-reduced-motion:reduce){body[data-ticker-motion] .word-strip{transition:none}body[data-word-blink] .word-strip .word-current{animation:none}}
+.settings .sync-hint{font-size:.76rem;margin:.35rem 0;color:#a5aaa3}.sync-reset{padding:.35rem 0;border:0;background:none;color:#ddd;text-decoration:underline;cursor:pointer;font-size:.8rem}
