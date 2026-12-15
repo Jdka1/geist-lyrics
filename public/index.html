@@ -33,6 +33,12 @@
     <select id="density-choice" aria-label="Lyrics on screen"><option value="full">Surrounding lines</option><option value="two">Current and next line</option><option value="word">Word view — estimated timing</option></select>
     <label class="setting-label" for="word-layout">WORD VIEW</label>
     <select id="word-layout" aria-label="Word view layout"><option value="single">One word at a time</option><option value="ticker">Scrolling words with preview</option></select>
+    <label class="setting-label" for="ticker-motion">HORIZONTAL MOTION</label>
+    <select id="ticker-motion"><option value="flow">Flow — continuous</option><option value="quick">Quick — crisp glide</option><option value="soft">Soft — eased glide</option><option value="step">Step — immediate</option></select>
+    <label class="setting-label" for="word-scale">CURRENT WORD SIZE <output id="word-scale-value">100%</output></label>
+    <input id="word-scale" type="range" min="100" max="220" step="10" value="100" aria-label="Current word size">
+    <label class="setting-label" for="word-blink">CURRENT WORD EFFECT</label>
+    <select id="word-blink"><option value="off">None</option><option value="blink">Blink on each word</option><option value="pulse">Pulse on each word</option></select>
     <label class="setting-label" for="effects-choice">PARTY EFFECT</label>
     <select id="effects-choice" aria-label="Party effect"><option value="off">Off</option><option value="pulse">Pulse — breathing emphasis</option><option value="flash">Color flash — slow color changes</option></select>
     <button id="fullscreen" class="fullscreen">Enter fullscreen <span>F</span></button>
