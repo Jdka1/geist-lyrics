@@ -87,5 +87,5 @@ body[data-font=marker] .line,body[data-font=marker] .word-display{font-family:"M
 body[data-font=script] .line,body[data-font=script] .word-display{font-family:"Brush Script MT","Apple Chancery",cursive;font-weight:400;letter-spacing:0}
 body[data-font=retro] .line,body[data-font=retro] .word-display{font-family:Cooper,"Cooper Black",Georgia,serif;font-weight:900;letter-spacing:-.035em}
 body[data-font=typewriter] .line,body[data-font=typewriter] .word-display{font-family:"American Typewriter",Courier,monospace;font-weight:700;letter-spacing:-.035em}
-.settings input#sync-offset{width:70%}
+.settings input#sync-offset{width:35%}
 .settings .sync-hint{font-size:.76rem;margin:.35rem 0;color:#a5aaa3}.sync-reset{padding:.35rem 0;border:0;background:none;color:#ddd;text-decoration:underline;cursor:pointer;font-size:.8rem}
