@@ -1,0 +1,11 @@
+{
+  "name": "geist-lyrics",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "demo": "GEIST_DEMO=1 node server.mjs",
+    "bridge": "bridge/run-bridge.sh | node state-ingest.mjs"
+  }
+}

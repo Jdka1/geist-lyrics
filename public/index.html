@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GΞIST Lyrics</title><link rel="stylesheet" href="/style.css"></head>
+<body data-theme="geist">
+  <main id="stage" aria-live="polite">
+    <header><span class="brand">GΞIST <i>LYRICS</i></span><div class="header-actions"><span id="status" class="status">CONNECTING</span><button id="settings-toggle" class="display-button" aria-label="Display settings" aria-expanded="false" aria-controls="settings">Display <span aria-hidden="true">＋</span></button></div></header>
+    <section id="lyrics" class="lyrics"><p class="notice">Waiting for a track in Rekordbox.</p></section>
+    <footer><div class="track-info"><span class="eyebrow">ON DECK</span><span id="track" class="track">Awaiting Rekordbox…</span></div><div class="footer-meta"><span id="tempo" class="tempo"></span><span id="source"></span></div></footer>
+  </main>
+  <aside id="settings" class="settings" aria-label="Display settings" hidden>
+    <div class="panel-heading"><div><span class="eyebrow">GΞIST / DISPLAY</span><h1>Appearance</h1></div><button id="settings-close" class="icon-button" aria-label="Close settings">×</button></div>
+    <p class="setting-label">COLOR</p>
+    <div class="theme-options" role="group" aria-label="Display style">
+      <button class="theme-option" data-choice="geist" aria-pressed="true"><span class="swatch swatch-geist">Aa</span><span><strong>GΞIST</strong><small>Clean &amp; electric</small></span></button>
+      <button class="theme-option" data-choice="mono" aria-pressed="false"><span class="swatch swatch-mono">Aa</span><span><strong>Mono</strong><small>Pure black &amp; white</small></span></button>
+      <button class="theme-option" data-choice="club" aria-pressed="false"><span class="swatch swatch-club">Aa</span><span><strong>Club</strong><small>Violet after dark</small></span></button>
+      <button class="theme-option" data-choice="ember" aria-pressed="false"><span class="swatch swatch-ember">Aa</span><span><strong>Ember</strong><small>Warm, cinematic glow</small></span></button>
+      <button class="theme-option" data-choice="editorial" aria-pressed="false"><span class="swatch swatch-editorial">Aa</span><span><strong>Editorial</strong><small>Expressive serif type</small></span></button>
+    </div>
+    <label class="setting-label" for="font-choice">TYPEFACE</label>
+    <select id="font-choice" aria-label="Lyric typeface"><option value="sans">Grotesk — clean sans</option><option value="serif">Literary — serif</option><option value="condensed">Condensed — bold</option><option value="mono">Mono — monospaced</option></select>
+    <button id="fullscreen" class="fullscreen">Enter fullscreen <span>F</span></button>
+    <p class="hint">Your selection is saved on this browser.</p>
+  </aside>
+  <script src="/app.js"></script>
+</body></html>
