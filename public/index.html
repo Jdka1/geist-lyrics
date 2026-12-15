@@ -4,12 +4,12 @@
   <main id="stage" aria-live="polite">
     <header><span class="brand">GΞIST <i>LYRICS</i></span><div class="header-actions"><span id="status" class="status">CONNECTING</span><button id="settings-toggle" class="display-button" aria-label="Display settings" aria-expanded="false" aria-controls="settings">Display <span aria-hidden="true">＋</span></button></div></header>
     <section id="lyrics" class="lyrics"><p class="notice">Waiting for a track in Rekordbox.</p></section>
-    <footer><div class="track-info"><span class="eyebrow">ON DECK</span><span id="track" class="track">Awaiting Rekordbox…</span></div><div class="footer-meta"><span id="tempo" class="tempo"></span><span id="source"></span></div></footer>
+    <footer><div class="track-info"><span class="eyebrow">CURRENT SONG</span><span id="track" class="track">Awaiting Rekordbox…</span></div></footer>
   </main>
   <aside id="settings" class="settings" aria-label="Display settings" hidden>
     <div class="panel-heading"><div><span class="eyebrow">GΞIST / DISPLAY</span><h1>Display settings</h1></div><button id="settings-close" class="icon-button" aria-label="Close settings">×</button></div>
     <label class="setting-label" for="density-choice">LYRICS ON SCREEN</label>
-    <select id="density-choice" aria-label="Lyrics on screen"><option value="full">Surrounding lines</option><option value="two">Current and next line</option><option value="word">Word view — estimated timing</option></select>
+    <select id="density-choice" aria-label="Lyrics on screen"><option value="full">Surrounding lines</option><option value="two">Current and next line</option><option value="word">1 word</option></select>
     <details class="settings-section"><summary>Colors and party effects</summary>
     <p class="setting-label">COLOR</p>
     <div class="theme-options" role="group" aria-label="Display style">
@@ -25,7 +25,8 @@
       <button class="theme-option" data-choice="impact" aria-pressed="false"><span class="swatch swatch-impact">Aa</span><span><strong>Impact</strong><small>Maximum contrast</small></span></button>
     </div>
     <label class="setting-label" for="effects-choice">PARTY EFFECT</label>
-    <select id="effects-choice" aria-label="Party effect"><option value="off">Off</option><option value="pulse">Pulse — breathing emphasis</option><option value="flash">Color flash — slow color changes</option><option value="strobe">Strobe — flashing lights</option></select>
+    <select id="effects-choice" aria-label="Party effect"><option value="off">Off</option><option value="pulse">Pulse — breathing emphasis</option><option value="flash">Color flash — slow color changes</option><option value="strobe">Strobe — intense flashing lights (estimated beat)</option></select>
+    <p id="strobe-note" class="sync-hint" hidden>Intense flashing. Beat alignment is estimated and may be off.</p>
     </details>
     <details class="settings-section"><summary>Typeface and size</summary>
     <label class="setting-label" for="font-choice">TYPEFACE</label>
@@ -45,17 +46,6 @@
     <details id="line-settings" class="settings-section"><summary>Line lyrics</summary>
     <label class="setting-label" for="motion-choice">LYRIC MOTION</label>
     <select id="motion-choice" aria-label="Lyric animation"><option value="instant">None — instant change</option><option value="glide">Glide — smooth scroll</option><option value="float">Float — gentle, slower scroll</option><option value="fade">Fade — dissolve between lines</option></select>
-    </details>
-    <details id="word-settings" class="settings-section"><summary>Word view</summary>
-    <label class="setting-label" for="word-layout">WORD VIEW</label>
-    <select id="word-layout" aria-label="Word view layout"><option value="single">One word at a time</option><option value="ticker">Scrolling words with preview</option></select>
-    <label class="setting-label" for="ticker-motion">HORIZONTAL MOTION</label>
-    <select id="ticker-motion"><option value="flow">Flow — continuous</option><option value="quick">Quick — crisp glide</option><option value="soft">Soft — eased glide</option><option value="step">Step — immediate</option></select>
-    <label class="setting-label" for="word-scale">CURRENT WORD SIZE <output id="word-scale-value">100%</output></label>
-    <input id="word-scale" type="range" min="100" max="220" step="10" value="100" aria-label="Current word size">
-    <button id="word-scale-reset" class="sync-reset" type="button">Reset current word size</button>
-    <label class="setting-label" for="word-blink">CURRENT WORD EFFECT</label>
-    <select id="word-blink"><option value="off">None</option><option value="blink">Blink on each word</option><option value="pulse">Pulse on each word</option></select>
     </details>
     <button id="fullscreen" class="fullscreen">Enter fullscreen <span>F</span></button>
     <p class="hint">Your selection is saved on this browser.</p>

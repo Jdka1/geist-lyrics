@@ -3,7 +3,7 @@ import ApplicationServices
 import Foundation
 
 struct Node { let role: String; let title: String; let value: String; let help: String }
-struct Track: Encodable { let artist: String; let title: String; let positionMs: Int; let durationMs: Int; let tempo: Double; let playing: Bool }
+struct Track: Encodable { let artist: String; let title: String; let positionMs: Int; let durationMs: Int; let tempo: Double; let bpm: Double; let playing: Bool }
 struct Payload: Encodable { let activeDeck: String; let decks: [String: Track?] }
 func value(_ element: AXUIElement, _ attribute: String) -> AnyObject? { var output: CFTypeRef?; return AXUIElementCopyAttributeValue(element, attribute as CFString, &output) == .success ? output : nil }
 func nodes(_ root: AXUIElement) -> [Node] {
@@ -47,7 +47,7 @@ func parse(_ raw: [Node]) -> Payload? {
         let now = Date(), prior = previous[name]
         let playing = prior.map { elapsed != $0.0 || now.timeIntervalSince($0.1) < 0.8 } ?? false
         if prior == nil || prior!.0 != elapsed { previous[name] = (elapsed, now) }
-        decks[name] = Track(artist: artist, title: title, positionMs: elapsed, durationMs: elapsed + remaining, tempo: base > 0 ? bpm / base : 1, playing: playing)
+        decks[name] = Track(artist: artist, title: title, positionMs: elapsed, durationMs: elapsed + remaining, tempo: base > 0 ? bpm / base : 1, bpm: bpm, playing: playing)
     }
     let a = decks["A"] ?? nil, b = decks["B"] ?? nil
     if a?.playing == true && b?.playing != true { active = "A" }
@@ -63,7 +63,7 @@ if CommandLine.arguments.contains("--self-test") {
     fixture += [n("91.54", help: "Deck BPM display:"), n("Play/Pause"), n("Play/Pause")]
     guard let result = parse(fixture), let deck = result.decks["A"] ?? nil,
           deck.title == "Drop It Like It's Hot", deck.positionMs == 74200,
-          abs(deck.tempo - 0.995) < 0.0001, (result.decks["B"] ?? nil) == nil else { fputs("Bridge parser self-test failed\n", stderr); exit(1) }
+          abs(deck.tempo - 0.995) < 0.0001, abs(deck.bpm - 91.54) < 0.001, (result.decks["B"] ?? nil) == nil else { fputs("Bridge parser self-test failed\n", stderr); exit(1) }
     print("Bridge parser self-test passed"); exit(0)
 }
 let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary

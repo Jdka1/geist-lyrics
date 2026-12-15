@@ -13,7 +13,7 @@ No Spotify API is used. It has not been established that Spotify's playback API 
 
 - Fullscreen, black-background karaoke display; press `f` for browser fullscreen.
 - Local-only Node server on `127.0.0.1:8787`, an SSE feed, and a state endpoint.
-- LRCLIB synced-lyrics retrieval is proxied locally and cached in memory.
+- Lyrics are retrieved from the free LRCLIB service and cached in memory.
 - Two-deck model: lyrics for both populated decks are fetched before either becomes active. The view switches on `activeDeck`.
 - Timing interpolates the bridge's observed position using tempo between reports. Cue, loop and beat-jump behavior still needs live testing.
 - A Swift Accessibility bridge with an initial parser based on Rekordbox 7.3.0's two-deck horizontal layout.
@@ -64,6 +64,8 @@ To capture the actual exposed labels for calibration (with Rekordbox Performance
 On this Mac, Rekordbox is installed at `/Applications/rekordbox 7/rekordbox.app`, version **7.3.0.0379** (`com.pioneerdj.rekordboxdj`). The bundle contains no `.sdef` AppleScript definition, so native scripting is not an option. Rekordbox's database/play-history integrations are delayed and lack live deck transport state, so they cannot meet karaoke sync requirements.
 
 The Accessibility tree was inspected with a Spotify track playing on deck 1. Its title, artist, elapsed and remaining time (tenths of a second), original BPM, and adjusted BPM are exposed and have been read by the bridge. Playing is inferred from movement of the elapsed time. When both decks move, it retains the previous deck: it does not yet know which is audible, and sync-master status alone is not a reliable substitute for mixer state. Cue, loop and deck transition behavior still require live verification. Interruptions in deck updates have been observed and are still being investigated.
+
+The optional intense strobe follows the detected BPM, but its beat phase is estimated from track time; the actual Rekordbox beat grid is not available to the bridge, so it may not align with the music. It stops when the deck is paused or the state becomes stale, and is disabled under reduced-motion settings.
 
 ## Deliberate exclusions
 
