@@ -25,13 +25,14 @@
       <button class="theme-option" data-choice="impact" aria-pressed="false"><span class="swatch swatch-impact">Aa</span><span><strong>Impact</strong><small>Maximum contrast</small></span></button>
     </div>
     <label class="setting-label" for="effects-choice">PARTY EFFECT</label>
-    <select id="effects-choice" aria-label="Party effect"><option value="off">Off</option><option value="pulse">Pulse — breathing emphasis</option><option value="flash">Color flash — slow color changes</option></select>
+    <select id="effects-choice" aria-label="Party effect"><option value="off">Off</option><option value="pulse">Pulse — breathing emphasis</option><option value="flash">Color flash — slow color changes</option><option value="strobe">Strobe — flashing lights</option></select>
     </details>
     <details class="settings-section"><summary>Typeface and size</summary>
     <label class="setting-label" for="font-choice">TYPEFACE</label>
     <select id="font-choice" aria-label="Lyric typeface"><option value="sans">Grotesk — clean sans</option><option value="serif">Literary — serif</option><option value="condensed">Condensed — bold</option><option value="mono">Mono — monospaced</option><option value="rounded">Rounded — soft sans</option><option value="geometric">Geometric — modern</option><option value="classic">Classic — elegant serif</option><option value="slab">Slab — strong serif</option><option value="display">Display — heavy and compact</option><option value="handwritten">Handwritten — informal</option><option value="stencil">Stencil — cut-out lettering</option><option value="chalk">Chalk — rough and playful</option><option value="marker">Marker — hand-drawn</option><option value="script">Script — flowing cursive</option><option value="retro">Retro — chunky serif</option><option value="typewriter">Typewriter — vintage mono</option></select>
     <label class="setting-label" for="size-choice">LYRIC SIZE <output id="size-value">100%</output></label>
     <input id="size-choice" type="range" min="60" max="300" step="5" value="100" aria-label="Lyric size">
+    <button id="size-reset" class="sync-reset" type="button">Reset lyric size</button>
     <label class="setting-label" for="case-choice">LETTER CASE</label>
     <select id="case-choice" aria-label="Lyric letter case"><option value="original">Original</option><option value="uppercase">UPPERCASE</option></select>
     </details>
@@ -52,6 +53,7 @@
     <select id="ticker-motion"><option value="flow">Flow — continuous</option><option value="quick">Quick — crisp glide</option><option value="soft">Soft — eased glide</option><option value="step">Step — immediate</option></select>
     <label class="setting-label" for="word-scale">CURRENT WORD SIZE <output id="word-scale-value">100%</output></label>
     <input id="word-scale" type="range" min="100" max="220" step="10" value="100" aria-label="Current word size">
+    <button id="word-scale-reset" class="sync-reset" type="button">Reset current word size</button>
     <label class="setting-label" for="word-blink">CURRENT WORD EFFECT</label>
     <select id="word-blink"><option value="off">None</option><option value="blink">Blink on each word</option><option value="pulse">Pulse on each word</option></select>
     </details>

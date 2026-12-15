@@ -103,3 +103,6 @@ body[data-word-blink=pulse] .word-strip .ticker-cell.word-current .ticker-word{a
 body[data-motion=instant] .word-display[data-mode=single]{animation:none!important;transition:none!important;filter:none!important;text-shadow:none!important}
 @media(prefers-reduced-motion:reduce){body[data-word-blink] .word-strip .ticker-word{animation:none!important;transition:none}}
 .settings-section{border-bottom:1px solid #ffffff24;padding:0 0 1rem}.settings-section[hidden]{display:none}.settings-section summary{cursor:pointer;list-style:none;padding:1.1rem 0 .1rem;font-size:.95rem;font-weight:650}.settings-section summary::-webkit-details-marker{display:none}.settings-section summary:after{content:'+';float:right;color:#aaa;font-size:1.1rem;font-weight:400}.settings-section[open] summary:after{content:'−'}
+body[data-effects=strobe] #stage::after{content:"";position:fixed;inset:0;z-index:3;pointer-events:none;background:#fff;animation:geist-strobe 1s steps(1,end) infinite}
+@keyframes geist-strobe{0%,49%{opacity:0}50%,99%{opacity:.38}}
+@media(prefers-reduced-motion:reduce){body[data-effects=strobe] #stage::after{animation:none;display:none}}

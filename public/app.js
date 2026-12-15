@@ -61,6 +61,7 @@ try { setFont(localStorage.getItem('geist-font') || 'sans'); } catch { setFont('
 const sizeChoice = document.querySelector('#size-choice'), sizeValue = document.querySelector('#size-value');
 function setSize(value) { const size = Math.max(60, Math.min(300, Number(value) || 100)); sizeChoice.value = size; sizeValue.textContent = `${size}%`; document.body.style.setProperty('--lyric-size', size / 100); try { localStorage.setItem('geist-size', size); } catch {} requestAnimationFrame(() => { centerLine(); const view = el.lyrics.querySelector('.word-display'); if (view) view.dataset.word = ''; }); }
 sizeChoice.addEventListener('input', () => setSize(sizeChoice.value));
+document.querySelector('#size-reset').addEventListener('click', () => setSize(100));
 try { setSize(localStorage.getItem('geist-size') || 100); } catch { setSize(100); }
 const syncSlider = document.querySelector('#sync-offset'), syncValue = document.querySelector('#sync-value');
 function setSync(value) { const seconds = Math.max(-1, Math.min(1, Number(value) || 0)); syncOffsetMs = seconds * 1000; syncSlider.value = seconds; syncValue.textContent = `${seconds > 0 ? '+' : ''}${seconds.toFixed(2)} s`; try { localStorage.setItem('geist-sync-offset', seconds); } catch {} render(); }
@@ -86,6 +87,7 @@ try { setWordLayout(localStorage.getItem('geist-word-layout') || 'single'); } ca
 function bindSetting(id, key, fallback, apply) { const control = document.getElementById(id); const update = () => { apply(control.value); try { localStorage.setItem(key, control.value); } catch {} }; try { control.value = localStorage.getItem(key) || fallback; } catch { control.value = fallback; } control.addEventListener(control.type === 'range' ? 'input' : 'change', update); update(); }
 bindSetting('ticker-motion', 'geist-ticker-motion', 'step', value => { document.body.dataset.tickerMotion = value; const view = el.lyrics.querySelector('.word-display'); if (view) view.dataset.word = ''; });
 bindSetting('word-scale', 'geist-word-scale', '100', value => { const scale = Math.max(1, Number(value) / 100); document.body.style.setProperty('--word-scale', scale); document.body.style.setProperty('--word-inverse', 1 / scale); document.getElementById('word-scale-value').textContent = `${value}%`; const view = el.lyrics.querySelector('.word-display'); if (view) view.dataset.word = ''; });
+document.querySelector('#word-scale-reset').addEventListener('click', () => { const slider = document.querySelector('#word-scale'); slider.value = '100'; slider.dispatchEvent(new Event('input', { bubbles: true })); });
 bindSetting('word-blink', 'geist-word-blink', 'off', value => { document.body.dataset.wordBlink = value; });
 const effectsChoice = document.querySelector('#effects-choice');
 function setEffects(effect) { if (![...effectsChoice.options].some(option => option.value === effect)) effect = 'off'; document.body.dataset.effects = effect; effectsChoice.value = effect; try { localStorage.setItem('geist-effects', effect); } catch {} }
