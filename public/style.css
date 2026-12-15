@@ -88,5 +88,17 @@ body[data-font=marker] .line,body[data-font=marker] .word-display{font-family:"M
 body[data-font=script] .line,body[data-font=script] .word-display{font-family:"Brush Script MT","Apple Chancery",cursive;font-weight:400;letter-spacing:0}
 body[data-font=retro] .line,body[data-font=retro] .word-display{font-family:Cooper,"Cooper Black",Georgia,serif;font-weight:900;letter-spacing:-.035em}
 body[data-font=typewriter] .line,body[data-font=typewriter] .word-display{font-family:"American Typewriter",Courier,monospace;font-weight:700;letter-spacing:-.035em}
-.settings input#sync-offset{width:35%}
+.settings input#sync-offset{width:100%}
 .settings .sync-hint{font-size:.76rem;margin:.35rem 0;color:#a5aaa3}.sync-reset{padding:.35rem 0;border:0;background:none;color:#ddd;text-decoration:underline;cursor:pointer;font-size:.8rem}
+/* Ticker cells reserve the full enlarged width before inactive text is scaled down. */
+body[data-word-layout=ticker] .word-display{font-size:calc(clamp(2.6rem,7vw,8rem) * var(--lyric-size,1) * var(--word-scale,1))}
+.word-strip{width:max-content;top:50%;margin-top:0;gap:.25em;will-change:transform}
+.word-strip .ticker-cell,.word-strip .ticker-cell.word-current{display:flex;align-items:center;justify-content:center;flex:none;opacity:1;transform:none;animation:none;position:relative}
+.word-strip .ticker-word{display:block;white-space:nowrap;opacity:.48;transform:scale(var(--word-inverse,1));transform-origin:center;transition:opacity .15s,color .15s}
+.word-strip .ticker-cell.word-current .ticker-word{color:#fff;opacity:1;transform:none}
+body[data-word-blink=blink] .word-strip .ticker-cell.word-current{animation:none}
+body[data-word-blink=pulse] .word-strip .ticker-cell.word-current{animation:none}
+body[data-word-blink=blink] .word-strip .ticker-cell.word-current .ticker-word{animation:word-blink .32s ease-out}
+body[data-word-blink=pulse] .word-strip .ticker-cell.word-current .ticker-word{animation:word-pulse .4s ease-out}
+body[data-motion=instant] .word-display[data-mode=single]{animation:none!important;transition:none!important;filter:none!important;text-shadow:none!important}
+@media(prefers-reduced-motion:reduce){body[data-word-blink] .word-strip .ticker-word{animation:none!important;transition:none}}

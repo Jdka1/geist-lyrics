@@ -12,8 +12,37 @@ async function render() { const track = state?.decks?.[state?.activeDeck]; if (!
 }
 let wordTimeline = [], timelineLines = null;
 function buildWords(lines) { if (timelineLines === lines) return; timelineLines = lines; wordTimeline = []; lines.forEach((line, i) => { const words = line.text.replace(/\([^)]*\)/g, '').split(/\s+/).map(word => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean); const end = lines[i + 1]?.at ?? line.at + 4000; words.forEach((word, n) => wordTimeline.push({ text: word, at: line.at + (end - line.at) * n / words.length })); }); }
-function renderWords(lines, index, time) { buildWords(lines); if (!wordTimeline.length) return; let wordIndex = wordTimeline.findLastIndex(word => word.at <= time); if (wordIndex < 0) wordIndex = 0; let view = el.lyrics.querySelector('.word-display'); if (!view) { view = document.createElement('div'); view.className = 'word-display'; el.lyrics.append(view); } const word = wordTimeline[wordIndex]; if (document.body.dataset.wordLayout !== 'ticker') { if (view.dataset.mode !== 'single' || view.dataset.word !== String(wordIndex)) { view.dataset.mode = 'single'; view.dataset.word = String(wordIndex); view.textContent = word.text; } return; } if (view.dataset.mode !== 'ticker') { view.dataset.mode = 'ticker'; view.replaceChildren(); const strip = document.createElement('div'); strip.className = 'word-strip'; for (const entry of wordTimeline) { const span = document.createElement('span'); span.textContent = entry.text; strip.append(span); } view.append(strip); view.dataset.word = ''; } const strip = view.firstElementChild, current = strip.children[wordIndex]; if (!current) return; const changed = view.dataset.word !== String(wordIndex); if (changed) { const previous = strip.querySelector('.word-current'); previous?.classList.remove('word-current'); current.classList.add('word-current'); view.dataset.word = String(wordIndex); } const mode = document.body.dataset.tickerMotion || 'flow'; if (mode === 'flow' || changed) { let center = current.offsetLeft + current.offsetWidth / 2; const next = strip.children[wordIndex + 1]; if (mode === 'flow' && next) { const duration = Math.max(1, wordTimeline[wordIndex + 1].at - word.at); const progress = Math.max(0, Math.min(1, (time - word.at) / duration)); center += (next.offsetLeft + next.offsetWidth / 2 - center) * progress; } strip.style.transform = `translate3d(${view.clientWidth * .28 - center}px,0,0)`; } }
-function animateTicker() { const track = state?.decks?.[state?.activeDeck]; if (track && displayedLines.length && document.body.dataset.density === 'word' && document.body.dataset.wordLayout === 'ticker' && Date.now() - state.updatedAt <= 3000) renderWords(displayedLines, activeIndex, position(track)); requestAnimationFrame(animateTicker); }
+function renderWords(lines, index, time) {
+  buildWords(lines); if (!wordTimeline.length) return;
+  let wordIndex = wordTimeline.findLastIndex(word => word.at <= time); if (wordIndex < 0) wordIndex = 0;
+  let view = el.lyrics.querySelector('.word-display');
+  if (!view) { view = document.createElement('div'); view.className = 'word-display'; el.lyrics.append(view); }
+  const word = wordTimeline[wordIndex];
+  if (document.body.dataset.wordLayout !== 'ticker') {
+    if (view.dataset.mode !== 'single' || view.dataset.word !== String(wordIndex)) { view.dataset.mode = 'single'; view.dataset.word = String(wordIndex); view.textContent = word.text; }
+    return;
+  }
+  if (view.dataset.mode !== 'ticker') {
+    view.dataset.mode = 'ticker'; view.replaceChildren();
+    const strip = document.createElement('div'); strip.className = 'word-strip';
+    for (const entry of wordTimeline) { const cell = document.createElement('span'), label = document.createElement('span'); cell.className = 'ticker-cell'; label.className = 'ticker-word'; label.textContent = entry.text; cell.append(label); strip.append(cell); }
+    view.append(strip); view.dataset.word = ''; view.dataset.placed = '';
+  }
+  const strip = view.firstElementChild, current = strip.children[wordIndex]; if (!current) return;
+  const changed = view.dataset.word !== String(wordIndex);
+  if (changed) { strip.querySelector('.word-current')?.classList.remove('word-current'); current.classList.add('word-current'); view.dataset.word = String(wordIndex); }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mode = reduced ? 'step' : (document.body.dataset.tickerMotion || 'step');
+  if (mode === 'flow' || changed || !view.dataset.placed) {
+    let center = current.offsetLeft + current.offsetWidth / 2;
+    const next = strip.children[wordIndex + 1];
+    if (mode === 'flow' && next) { const duration = Math.max(1, wordTimeline[wordIndex + 1].at - word.at); const progress = Math.max(0, Math.min(1, (time - word.at) / duration)); center += (next.offsetLeft + next.offsetWidth / 2 - center) * progress; }
+    const target = view.clientWidth * .28 - center;
+    if (!view.dataset.placed) { strip.style.transition = 'none'; strip.style.transform = `translate3d(${target}px,-50%,0)`; void strip.offsetWidth; strip.style.removeProperty('transition'); view.dataset.placed = 'yes'; }
+    else strip.style.transform = `translate3d(${target}px,-50%,0)`;
+  }
+}
+function animateTicker() { const track = state?.decks?.[state?.activeDeck]; const key = track && `${track.artist}\u0000${track.title}`; if (track && displayedKey === key && displayedLines.length && document.body.dataset.density === 'word' && document.body.dataset.wordLayout === 'ticker' && Date.now() - state.updatedAt <= 3000) renderWords(displayedLines, activeIndex, position(track)); requestAnimationFrame(animateTicker); }
 requestAnimationFrame(animateTicker);
 function update(next) { state = next; for (const track of Object.values(next.decks || {})) void ensureLyrics(track); const track = next.decks?.[next.activeDeck]; el.status.textContent = track ? (track.playing ? '' : 'Paused') : 'Waiting for deck'; el.status.className = track ? 'status live' : 'status warn'; if (!track) { currentKey = ''; displayedKey = ''; el.track.textContent = 'Awaiting Rekordbox…'; el.tempo.textContent = ''; el.source.textContent = ''; el.lyrics.innerHTML = '<p class="notice">Waiting for a track in Rekordbox.</p>'; } else render(); }
 const events = new EventSource('/events'); events.addEventListener('state', e => update(JSON.parse(e.data))); events.onerror = () => { el.status.textContent = 'Reconnecting'; el.status.className = 'status warn'; };
@@ -34,12 +63,12 @@ function setSize(value) { const size = Math.max(60, Math.min(300, Number(value) 
 sizeChoice.addEventListener('input', () => setSize(sizeChoice.value));
 try { setSize(localStorage.getItem('geist-size') || 100); } catch { setSize(100); }
 const syncSlider = document.querySelector('#sync-offset'), syncValue = document.querySelector('#sync-value');
-function setSync(value) { const seconds = Math.max(-10, Math.min(10, Number(value) || 0)); syncOffsetMs = seconds * 1000; syncSlider.value = seconds; syncValue.textContent = `${seconds > 0 ? '+' : ''}${seconds.toFixed(1)} s`; try { localStorage.setItem('geist-sync-offset', seconds); } catch {} render(); }
+function setSync(value) { const seconds = Math.max(-1, Math.min(1, Number(value) || 0)); syncOffsetMs = seconds * 1000; syncSlider.value = seconds; syncValue.textContent = `${seconds > 0 ? '+' : ''}${seconds.toFixed(2)} s`; try { localStorage.setItem('geist-sync-offset', seconds); } catch {} render(); }
 syncSlider.addEventListener('input', () => setSync(syncSlider.value));
 document.querySelector('#sync-reset').addEventListener('click', () => setSync(0));
 try { setSync(localStorage.getItem('geist-sync-offset') || 0); } catch { setSync(0); }
 const caseChoice = document.querySelector('#case-choice');
-function setCase(value) { if (!['original', 'uppercase'].includes(value)) value = 'original'; document.body.dataset.letterCase = value; caseChoice.value = value; try { localStorage.setItem('geist-case', value); } catch {} requestAnimationFrame(centerLine); }
+function setCase(value) { if (!['original', 'uppercase'].includes(value)) value = 'original'; document.body.dataset.letterCase = value; caseChoice.value = value; try { localStorage.setItem('geist-case', value); } catch {} requestAnimationFrame(() => { centerLine(); const view = el.lyrics.querySelector('.word-display'); if (view) view.dataset.word = ''; }); }
 caseChoice.addEventListener('change', () => setCase(caseChoice.value));
 try { setCase(localStorage.getItem('geist-case') || 'original'); } catch { setCase('original'); }
 const motionChoice = document.querySelector('#motion-choice');
@@ -56,7 +85,7 @@ wordLayout.addEventListener('change', () => setWordLayout(wordLayout.value));
 try { setWordLayout(localStorage.getItem('geist-word-layout') || 'single'); } catch { setWordLayout('single'); }
 function bindSetting(id, key, fallback, apply) { const control = document.getElementById(id); const update = () => { apply(control.value); try { localStorage.setItem(key, control.value); } catch {} }; try { control.value = localStorage.getItem(key) || fallback; } catch { control.value = fallback; } control.addEventListener(control.type === 'range' ? 'input' : 'change', update); update(); }
 bindSetting('ticker-motion', 'geist-ticker-motion', 'step', value => { document.body.dataset.tickerMotion = value; const view = el.lyrics.querySelector('.word-display'); if (view) view.dataset.word = ''; });
-bindSetting('word-scale', 'geist-word-scale', '100', value => { document.body.style.setProperty('--word-scale', Number(value) / 100); document.getElementById('word-scale-value').textContent = `${value}%`; });
+bindSetting('word-scale', 'geist-word-scale', '100', value => { const scale = Math.max(1, Number(value) / 100); document.body.style.setProperty('--word-scale', scale); document.body.style.setProperty('--word-inverse', 1 / scale); document.getElementById('word-scale-value').textContent = `${value}%`; const view = el.lyrics.querySelector('.word-display'); if (view) view.dataset.word = ''; });
 bindSetting('word-blink', 'geist-word-blink', 'off', value => { document.body.dataset.wordBlink = value; });
 const effectsChoice = document.querySelector('#effects-choice');
 function setEffects(effect) { if (![...effectsChoice.options].some(option => option.value === effect)) effect = 'off'; document.body.dataset.effects = effect; effectsChoice.value = effect; try { localStorage.setItem('geist-effects', effect); } catch {} }
@@ -65,4 +94,4 @@ try { setEffects(localStorage.getItem('geist-effects') || 'off'); } catch { setE
 async function fullscreen() { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch {} }
 document.querySelector('#fullscreen').addEventListener('click', fullscreen);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !el.settings.hidden) settings(false); if (e.key.toLowerCase() === 'f' && !e.metaKey && !e.ctrlKey && !e.altKey) fullscreen(); });
-window.addEventListener('resize', centerLine);
+window.addEventListener('resize', () => { centerLine(); const view = el.lyrics.querySelector('.word-display'); if (view) view.dataset.word = ''; });

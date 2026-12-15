@@ -25,8 +25,8 @@
     <select id="font-choice" aria-label="Lyric typeface"><option value="sans">Grotesk — clean sans</option><option value="serif">Literary — serif</option><option value="condensed">Condensed — bold</option><option value="mono">Mono — monospaced</option><option value="rounded">Rounded — soft sans</option><option value="geometric">Geometric — modern</option><option value="classic">Classic — elegant serif</option><option value="slab">Slab — strong serif</option><option value="display">Display — heavy and compact</option><option value="handwritten">Handwritten — informal</option><option value="stencil">Stencil — cut-out lettering</option><option value="chalk">Chalk — rough and playful</option><option value="marker">Marker — hand-drawn</option><option value="script">Script — flowing cursive</option><option value="retro">Retro — chunky serif</option><option value="typewriter">Typewriter — vintage mono</option></select>
     <label class="setting-label" for="size-choice">LYRIC SIZE <output id="size-value">100%</output></label>
     <input id="size-choice" type="range" min="60" max="300" step="5" value="100" aria-label="Lyric size">
-    <label class="setting-label" for="sync-offset">LYRIC SYNC <output id="sync-value">0.0 s</output></label>
-    <input id="sync-offset" type="range" min="-10" max="10" step="0.1" value="0" aria-label="Lyric sync offset">
+    <label class="setting-label" for="sync-offset">LYRIC SYNC <output id="sync-value">0.00 s</output></label>
+    <input id="sync-offset" type="range" min="-1" max="1" step="0.01" value="0" aria-label="Lyric sync offset">
     <p class="sync-hint">Negative shows lyrics earlier; positive shows them later.</p>
     <button id="sync-reset" class="sync-reset" type="button">Reset timing</button>
     <label class="setting-label" for="case-choice">LETTER CASE</label>
