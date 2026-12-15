@@ -22,6 +22,10 @@ const fontChoice = document.querySelector('#font-choice');
 function setFont(font) { if (![...fontChoice.options].some(option => option.value === font)) font = 'sans'; document.body.dataset.font = font; fontChoice.value = font; try { localStorage.setItem('geist-font', font); } catch {} requestAnimationFrame(centerLine); }
 fontChoice.addEventListener('change', () => setFont(fontChoice.value));
 try { setFont(localStorage.getItem('geist-font') || 'sans'); } catch { setFont('sans'); }
+const caseChoice = document.querySelector('#case-choice');
+function setCase(value) { if (!['original', 'uppercase'].includes(value)) value = 'original'; document.body.dataset.letterCase = value; caseChoice.value = value; try { localStorage.setItem('geist-case', value); } catch {} requestAnimationFrame(centerLine); }
+caseChoice.addEventListener('change', () => setCase(caseChoice.value));
+try { setCase(localStorage.getItem('geist-case') || 'original'); } catch { setCase('original'); }
 const motionChoice = document.querySelector('#motion-choice');
 function setMotion(motion) { if (![...motionChoice.options].some(option => option.value === motion)) motion = 'glide'; document.body.dataset.motion = motion; motionChoice.value = motion; try { localStorage.setItem('geist-motion', motion); } catch {} }
 motionChoice.addEventListener('change', () => setMotion(motionChoice.value));
