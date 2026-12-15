@@ -75,4 +75,17 @@ body[data-word-blink=blink] .word-strip .word-current{animation:word-blink .32s 
 body[data-word-blink=pulse] .word-strip .word-current{animation:word-pulse .4s ease-out}
 @keyframes word-blink{0%{opacity:.1}100%{opacity:1}}@keyframes word-pulse{0%{filter:brightness(1)}35%{filter:brightness(2.4)}100%{filter:brightness(1)}}
 @media(prefers-reduced-motion:reduce){body[data-ticker-motion] .word-strip{transition:none}body[data-word-blink] .word-strip .word-current{animation:none}}
+body[data-font=rounded] .line,body[data-font=rounded] .word-display{font-family:"Arial Rounded MT Bold","Trebuchet MS",sans-serif;font-weight:700;letter-spacing:-.035em}
+body[data-font=geometric] .line,body[data-font=geometric] .word-display{font-family:Futura,"Century Gothic",sans-serif;font-weight:700;letter-spacing:-.03em}
+body[data-font=classic] .line,body[data-font=classic] .word-display{font-family:Baskerville,"Palatino Linotype",serif;font-weight:400;letter-spacing:-.025em}
+body[data-font=slab] .line,body[data-font=slab] .word-display{font-family:Rockwell,"Courier New",serif;font-weight:700;letter-spacing:-.035em}
+body[data-font=display] .line,body[data-font=display] .word-display{font-family:Impact,"Arial Black",sans-serif;font-weight:900;letter-spacing:-.025em}
+body[data-font=handwritten] .line,body[data-font=handwritten] .word-display{font-family:"Bradley Hand","Comic Sans MS",cursive;font-weight:700;letter-spacing:-.025em}
+body[data-font=stencil] .line,body[data-font=stencil] .word-display{font-family:Stencil,"Arial Black",sans-serif;font-weight:700;letter-spacing:.015em}
+body[data-font=chalk] .line,body[data-font=chalk] .word-display{font-family:"Chalkduster","Marker Felt",fantasy;font-weight:400;letter-spacing:-.03em}
+body[data-font=marker] .line,body[data-font=marker] .word-display{font-family:"Marker Felt","Comic Sans MS",cursive;font-weight:700;letter-spacing:-.025em}
+body[data-font=script] .line,body[data-font=script] .word-display{font-family:"Brush Script MT","Apple Chancery",cursive;font-weight:400;letter-spacing:0}
+body[data-font=retro] .line,body[data-font=retro] .word-display{font-family:Cooper,"Cooper Black",Georgia,serif;font-weight:900;letter-spacing:-.035em}
+body[data-font=typewriter] .line,body[data-font=typewriter] .word-display{font-family:"American Typewriter",Courier,monospace;font-weight:700;letter-spacing:-.035em}
+.settings input#sync-offset{width:70%}
 .settings .sync-hint{font-size:.76rem;margin:.35rem 0;color:#a5aaa3}.sync-reset{padding:.35rem 0;border:0;background:none;color:#ddd;text-decoration:underline;cursor:pointer;font-size:.8rem}

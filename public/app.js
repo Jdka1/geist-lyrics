@@ -26,7 +26,7 @@ function setTheme(theme) { if (!choices.some(button => button.dataset.choice ===
 choices.forEach(button => button.addEventListener('click', () => setTheme(button.dataset.choice)));
 try { setTheme(localStorage.getItem('geist-theme') || 'geist'); } catch { setTheme('geist'); }
 const fontChoice = document.querySelector('#font-choice');
-function setFont(font) { if (![...fontChoice.options].some(option => option.value === font)) font = 'sans'; document.body.dataset.font = font; fontChoice.value = font; try { localStorage.setItem('geist-font', font); } catch {} requestAnimationFrame(centerLine); }
+function setFont(font) { if (![...fontChoice.options].some(option => option.value === font)) font = 'sans'; document.body.dataset.font = font; fontChoice.value = font; try { localStorage.setItem('geist-font', font); } catch {} requestAnimationFrame(() => { centerLine(); const view = el.lyrics.querySelector('.word-display'); if (view) view.dataset.word = ''; }); }
 fontChoice.addEventListener('change', () => setFont(fontChoice.value));
 try { setFont(localStorage.getItem('geist-font') || 'sans'); } catch { setFont('sans'); }
 const sizeChoice = document.querySelector('#size-choice'), sizeValue = document.querySelector('#size-value');
