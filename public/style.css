@@ -21,3 +21,9 @@ body[data-theme=club] .line.current,body[data-theme=ember] .line.current{text-sh
 @media(prefers-reduced-motion:reduce){.line,.lyric-roll{transition:none}}
 .display-button{display:flex;align-items:center;gap:1rem;padding:.65rem .8rem;border:1px solid #ffffff30;border-radius:3px;background:transparent;color:#dedfdb;font-size:.74rem;cursor:pointer}.display-button:hover{border-color:#ffffff80}.display-button span{font-size:1rem;font-weight:300}.display-button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.brand{font-weight:750}.brand i{font-weight:600;color:#92958e}.status{font-weight:600;letter-spacing:.08em}.status.live{color:#aeb3aa}.status.live:before{color:var(--accent)}.tempo{color:#bdc2b8}.line.current{color:#f1f2ed}.footer-meta{font-size:.8rem}.track{font-weight:550}.settings{border-radius:2px}.theme-option[aria-pressed=true]{border-bottom-color:var(--accent)}
 .status,.status.live,.status.warn{color:#8a8d87;font-size:.75rem;font-weight:450;letter-spacing:0}.status:before{display:none}.display-button{border:0;border-radius:0;padding:.5rem 0 .5rem .8rem;color:#aaa;font-size:.8rem}.display-button span{font-size:1rem;color:#777}.display-button:hover{color:#fff}.header-actions{gap:1.8rem}
+body[data-motion=glide] .lyric-roll{transition:transform .9s cubic-bezier(.25,.1,.25,1)}
+body[data-motion=float] .lyric-roll{transition:transform 1.35s cubic-bezier(.19,1,.22,1)}
+body[data-motion=float] .line{transition-duration:1.1s}
+body[data-motion=fade] .lyric-roll{transition:none}
+body[data-motion=fade] .line{transition:opacity .45s ease,color .45s ease;transform:none}
+@media(prefers-reduced-motion:reduce){body[data-motion] .lyric-roll,body[data-motion] .line{transition:none}}
