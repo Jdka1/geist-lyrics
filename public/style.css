@@ -52,3 +52,17 @@ body[data-effects=flash] .line.current,body[data-effects=flash] .word-display{an
 @keyframes party-flash{0%,100%{color:#fff}50%{color:var(--accent);text-shadow:0 0 35px var(--accent)}}
 @media(prefers-reduced-motion:reduce){body[data-effects] .line.current,body[data-effects] .word-display{animation:none!important}}
 body[data-letter-case=uppercase] .line,body[data-letter-case=uppercase] .word-display{text-transform:uppercase}
+.line,.line.previous,.line.next,.line.distant{font-size:calc(clamp(2rem,5.1vw,6rem) * var(--lyric-size,1))}
+.word-display{font-size:calc(clamp(3rem,13vw,15rem) * var(--lyric-size,1))}
+.settings input[type=range]{width:100%;accent-color:var(--accent)}.setting-label output{float:right;color:#d5d8d1;letter-spacing:0}
+body[data-word-layout=ticker] .word-display{display:block;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 85%,transparent);font-size:calc(clamp(2.6rem,7vw,8rem) * var(--lyric-size,1))}
+.word-strip{position:absolute;left:0;top:50%;margin-top:-.58em;display:flex;align-items:center;gap:.55em;white-space:nowrap;transition:transform .55s cubic-bezier(.2,.7,.2,1)}
+.word-strip span{display:block;flex:none;color:#878a86;opacity:.48;transition:opacity .2s,color .2s}.word-strip .word-current{color:#fff;opacity:1;animation:word-emphasis .55s ease-out}
+@keyframes word-emphasis{0%{opacity:.35}50%{opacity:1;filter:brightness(1.7)}100%{opacity:1;filter:brightness(1)}}
+body[data-theme=rave]{--accent:#faff00;--background:#080017;--muted:#cbc0dc}body[data-theme=rave] #stage{background:repeating-conic-gradient(from 0deg at 50% 55%,#270055 0deg 22deg,#031530 22deg 44deg);animation:rave-color 4s linear infinite alternate}
+body[data-theme=rave] .line.current,body[data-theme=rave] .word-display{color:#faff00;text-shadow:0 0 12px #ff00e5,0 0 40px #00eaff}
+body[data-theme=impact]{--accent:#ffea00;--background:#d00049;--muted:#fff}body[data-theme=impact] #stage{background:#d00049;animation:impact-color 3s ease-in-out infinite alternate}
+body[data-theme=impact] .line.current,body[data-theme=impact] .word-display{color:#fff;text-shadow:5px 5px 0 #090909,10px 10px 0 #ffea00}
+.swatch-rave{background:#30005f;color:#faff00}.swatch-impact{background:#d00049;color:#fff}
+@keyframes rave-color{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(120deg)}}@keyframes impact-color{from{background-color:#d00049}to{background-color:#3810a0}}
+@media(prefers-reduced-motion:reduce){.word-strip{transition:none}.word-strip .word-current,body[data-theme] #stage{animation:none!important}}

@@ -18,15 +18,21 @@
       <button class="theme-option" data-choice="laser" aria-pressed="false"><span class="swatch swatch-laser">Aa</span><span><strong>Laser</strong><small>Electric color shifts</small></span></button>
       <button class="theme-option" data-choice="spotlight" aria-pressed="false"><span class="swatch swatch-spotlight">Aa</span><span><strong>Spotlight</strong><small>High-contrast stage light</small></span></button>
       <button class="theme-option" data-choice="festival" aria-pressed="false"><span class="swatch swatch-festival">Aa</span><span><strong>Festival</strong><small>Bold rotating colors</small></span></button>
+      <button class="theme-option" data-choice="rave" aria-pressed="false"><span class="swatch swatch-rave">Aa</span><span><strong>Rave</strong><small>Vivid moving beams</small></span></button>
+      <button class="theme-option" data-choice="impact" aria-pressed="false"><span class="swatch swatch-impact">Aa</span><span><strong>Impact</strong><small>Maximum contrast</small></span></button>
     </div>
     <label class="setting-label" for="font-choice">TYPEFACE</label>
     <select id="font-choice" aria-label="Lyric typeface"><option value="sans">Grotesk — clean sans</option><option value="serif">Literary — serif</option><option value="condensed">Condensed — bold</option><option value="mono">Mono — monospaced</option></select>
+    <label class="setting-label" for="size-choice">LYRIC SIZE <output id="size-value">100%</output></label>
+    <input id="size-choice" type="range" min="60" max="160" step="5" value="100" aria-label="Lyric size">
     <label class="setting-label" for="case-choice">LETTER CASE</label>
     <select id="case-choice" aria-label="Lyric letter case"><option value="original">Original</option><option value="uppercase">UPPERCASE</option></select>
     <label class="setting-label" for="motion-choice">LYRIC MOTION</label>
     <select id="motion-choice" aria-label="Lyric animation"><option value="glide">Glide — smooth scroll</option><option value="float">Float — gentle, slower scroll</option><option value="fade">Fade — dissolve between lines</option></select>
     <label class="setting-label" for="density-choice">LYRICS ON SCREEN</label>
-    <select id="density-choice" aria-label="Lyrics on screen"><option value="full">Full — surrounding lines</option><option value="two">Two lines — current and next</option><option value="one">One line — large</option><option value="word">One word — full screen (estimated timing)</option></select>
+    <select id="density-choice" aria-label="Lyrics on screen"><option value="full">Surrounding lines</option><option value="two">Current and next line</option><option value="word">Word view — estimated timing</option></select>
+    <label class="setting-label" for="word-layout">WORD VIEW</label>
+    <select id="word-layout" aria-label="Word view layout"><option value="single">One word at a time</option><option value="ticker">Scrolling words with preview</option></select>
     <label class="setting-label" for="effects-choice">PARTY EFFECT</label>
     <select id="effects-choice" aria-label="Party effect"><option value="off">Off</option><option value="pulse">Pulse — breathing emphasis</option><option value="flash">Color flash — slow color changes</option></select>
     <button id="fullscreen" class="fullscreen">Enter fullscreen <span>F</span></button>
