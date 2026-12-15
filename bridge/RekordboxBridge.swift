@@ -69,7 +69,7 @@ if CommandLine.arguments.contains("--self-test") {
 let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
 guard AXIsProcessTrustedWithOptions(prompt) else { fputs("Accessibility permission is required for GΞIST Bridge. Enable it in System Settings and restart the bridge.\n", stderr); exit(2) }
 while true {
-    if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == "com.pioneerdj.rekordboxdj" }) {
+    if let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.pioneerdj.rekordboxdj").first {
         let root = AXUIElementCreateApplication(app.processIdentifier)
         let windows = value(root, kAXWindowsAttribute) as? [AXUIElement] ?? []
         let all = windows.flatMap { nodes($0) }

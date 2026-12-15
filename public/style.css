@@ -46,3 +46,8 @@ body[data-theme=festival] .line.current,body[data-theme=festival] .word-display{
 @keyframes laser-color{from{color:#a1fff7;text-shadow:0 0 12px #49ede0,0 0 50px #744dff}to{color:#f7c5ff;text-shadow:0 0 12px #f187ff,0 0 50px #a54dff}}
 @keyframes festival-color{0%{color:#ffe76a}50%{color:#ff94d2}100%{color:#90f9e2}}
 @media(prefers-reduced-motion:reduce){body[data-theme] .line.current,body[data-theme] .word-display{animation:none!important}}
+body[data-effects=pulse] .line.current,body[data-effects=pulse] .word-display{animation:party-pulse 2.4s ease-in-out infinite!important}
+body[data-effects=flash] .line.current,body[data-effects=flash] .word-display{animation:party-flash 3s ease-in-out infinite!important}
+@keyframes party-pulse{0%,100%{filter:brightness(.9);text-shadow:0 0 5px transparent}50%{filter:brightness(1.35);text-shadow:0 0 40px var(--accent)}}
+@keyframes party-flash{0%,100%{color:#fff}50%{color:var(--accent);text-shadow:0 0 35px var(--accent)}}
+@media(prefers-reduced-motion:reduce){body[data-effects] .line.current,body[data-effects] .word-display{animation:none!important}}

@@ -30,6 +30,10 @@ const densityChoice = document.querySelector('#density-choice');
 function setDensity(density) { if (![...densityChoice.options].some(option => option.value === density)) density = 'full'; document.body.dataset.density = density; densityChoice.value = density; try { localStorage.setItem('geist-density', density); } catch {} if (density !== 'word') el.lyrics.querySelector('.word-display')?.remove(); activeIndex = -1; requestAnimationFrame(() => { render(); centerLine(); }); }
 densityChoice.addEventListener('change', () => setDensity(densityChoice.value));
 try { setDensity(localStorage.getItem('geist-density') || 'full'); } catch { setDensity('full'); }
+const effectsChoice = document.querySelector('#effects-choice');
+function setEffects(effect) { if (![...effectsChoice.options].some(option => option.value === effect)) effect = 'off'; document.body.dataset.effects = effect; effectsChoice.value = effect; try { localStorage.setItem('geist-effects', effect); } catch {} }
+effectsChoice.addEventListener('change', () => setEffects(effectsChoice.value));
+try { setEffects(localStorage.getItem('geist-effects') || 'off'); } catch { setEffects('off'); }
 async function fullscreen() { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch {} }
 document.querySelector('#fullscreen').addEventListener('click', fullscreen);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !el.settings.hidden) settings(false); if (e.key.toLowerCase() === 'f' && !e.metaKey && !e.ctrlKey && !e.altKey) fullscreen(); });
