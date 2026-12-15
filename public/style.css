@@ -33,3 +33,16 @@ body[data-density=one] .line.current{transform:scale(1.45)}
 body[data-density=word] .lyric-roll{visibility:hidden}
 .word-display{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(3rem,13vw,15rem);font-weight:750;letter-spacing:-.06em;line-height:1;overflow-wrap:anywhere;color:#f1f2ed}
 body[data-font=serif] .word-display{font-family:Georgia,serif;font-weight:400}body[data-font=mono] .word-display{font-family:ui-monospace,monospace;font-weight:500}body[data-font=condensed] .word-display{font-family:"Arial Narrow","Helvetica Neue",sans-serif;font-weight:800}
+.swatch-laser{background:#130c28;color:#77f9f1}.swatch-spotlight{background:#fff;color:#111}.swatch-festival{background:#3b0926;color:#ffdf43}
+body[data-theme=laser]{--accent:#7af9ef;--background:#070612;--muted:#aaa5bb}
+body[data-theme=laser] #stage{background:radial-gradient(ellipse at center,#28134b 0%,#080612 68%)}
+body[data-theme=laser] .line.current,body[data-theme=laser] .word-display{color:#fff;text-shadow:0 0 12px #7cf8f5,0 0 50px #a54dff;animation:laser-color 5s ease-in-out infinite alternate!important}
+body[data-theme=spotlight]{--accent:#ffe35a;--background:#000;--muted:#aaa}
+body[data-theme=spotlight] .line.current,body[data-theme=spotlight] .word-display{color:#fff;text-shadow:3px 3px 0 #161616,0 0 40px #ffffff80;font-weight:850}
+body[data-theme=spotlight] .line.next{opacity:.8;color:#ffe35a}
+body[data-theme=festival]{--accent:#ffdb55;--background:#130510;--muted:#d1b5c4}
+body[data-theme=festival] #stage{background:radial-gradient(ellipse at center,#521332,#130510 72%)}
+body[data-theme=festival] .line.current,body[data-theme=festival] .word-display{color:#ffe76a;text-shadow:4px 4px 0 #9d1b57;animation:festival-color 6s ease-in-out infinite alternate!important}
+@keyframes laser-color{from{color:#a1fff7;text-shadow:0 0 12px #49ede0,0 0 50px #744dff}to{color:#f7c5ff;text-shadow:0 0 12px #f187ff,0 0 50px #a54dff}}
+@keyframes festival-color{0%{color:#ffe76a}50%{color:#ff94d2}100%{color:#90f9e2}}
+@media(prefers-reduced-motion:reduce){body[data-theme] .line.current,body[data-theme] .word-display{animation:none!important}}
