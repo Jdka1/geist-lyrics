@@ -15,6 +15,7 @@ const events = new EventSource('/events'); events.addEventListener('state', e =>
 setInterval(() => { if (!state) return; if (Date.now() - state.updatedAt > 3000) { el.status.textContent = 'Waiting for Rekordbox'; el.status.className = 'status warn'; return; } render(); }, 180);
 function settings(open) { el.settings.hidden = !open; el.toggle.setAttribute('aria-expanded', String(open)); if (open) document.querySelector('.theme-option[aria-pressed="true"]').focus(); else el.toggle.focus(); }
 el.toggle.addEventListener('click', () => settings(el.settings.hidden)); document.querySelector('#settings-close').addEventListener('click', () => settings(false));
+document.addEventListener('pointerdown', e => { if (!el.settings.hidden && !el.settings.contains(e.target) && !el.toggle.contains(e.target)) settings(false); });
 const choices = [...document.querySelectorAll('.theme-option')];
 function setTheme(theme) { if (!choices.some(button => button.dataset.choice === theme)) theme = 'geist'; document.body.dataset.theme = theme; choices.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.choice === theme))); try { localStorage.setItem('geist-theme', theme); } catch {} requestAnimationFrame(centerLine); }
 choices.forEach(button => button.addEventListener('click', () => setTheme(button.dataset.choice)));

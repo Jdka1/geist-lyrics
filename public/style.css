@@ -66,3 +66,4 @@ body[data-theme=impact] .line.current,body[data-theme=impact] .word-display{colo
 .swatch-rave{background:#30005f;color:#faff00}.swatch-impact{background:#d00049;color:#fff}
 @keyframes rave-color{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(120deg)}}@keyframes impact-color{from{background-color:#d00049}to{background-color:#3810a0}}
 @media(prefers-reduced-motion:reduce){.word-strip{transition:none}.word-strip .word-current,body[data-theme] #stage{animation:none!important}}
+.panel-heading{position:sticky;top:-1.4rem;z-index:2;background:#161716;margin:-1.4rem -1.4rem 0;padding:1.4rem;border-bottom:1px solid #ffffff1c}
