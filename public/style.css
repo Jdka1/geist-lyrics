@@ -26,6 +26,7 @@ body[data-motion=float] .lyric-roll{transition:transform 1.35s cubic-bezier(.19,
 body[data-motion=float] .line{transition-duration:1.1s}
 body[data-motion=fade] .lyric-roll{transition:none}
 body[data-motion=fade] .line{transition:opacity .45s ease,color .45s ease;transform:none}
+body[data-motion=instant] .lyric-roll,body[data-motion=instant] .line{transition:none}
 @media(prefers-reduced-motion:reduce){body[data-motion] .lyric-roll,body[data-motion] .line{transition:none}}
 body[data-density=two] .line.previous,body[data-density=two] .line.distant,body[data-density=one] .line:not(.current){opacity:0}
 body[data-density=two] .line.current,body[data-density=one] .line.current{transform:scale(1.3)}

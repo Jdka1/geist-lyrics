@@ -43,9 +43,9 @@ function setCase(value) { if (!['original', 'uppercase'].includes(value)) value 
 caseChoice.addEventListener('change', () => setCase(caseChoice.value));
 try { setCase(localStorage.getItem('geist-case') || 'original'); } catch { setCase('original'); }
 const motionChoice = document.querySelector('#motion-choice');
-function setMotion(motion) { if (![...motionChoice.options].some(option => option.value === motion)) motion = 'glide'; document.body.dataset.motion = motion; motionChoice.value = motion; try { localStorage.setItem('geist-motion', motion); } catch {} }
+function setMotion(motion) { if (![...motionChoice.options].some(option => option.value === motion)) motion = 'instant'; document.body.dataset.motion = motion; motionChoice.value = motion; try { localStorage.setItem('geist-motion', motion); } catch {} }
 motionChoice.addEventListener('change', () => setMotion(motionChoice.value));
-try { setMotion(localStorage.getItem('geist-motion') || 'glide'); } catch { setMotion('glide'); }
+try { if (!localStorage.getItem('geist-instant-default-v1')) { localStorage.setItem('geist-motion', 'instant'); localStorage.setItem('geist-ticker-motion', 'step'); localStorage.setItem('geist-word-blink', 'off'); localStorage.setItem('geist-instant-default-v1', '1'); } setMotion(localStorage.getItem('geist-motion') || 'instant'); } catch { setMotion('instant'); }
 const densityChoice = document.querySelector('#density-choice');
 function setDensity(density) { if (![...densityChoice.options].some(option => option.value === density)) density = 'full'; document.body.dataset.density = density; densityChoice.value = density; try { localStorage.setItem('geist-density', density); } catch {} if (density !== 'word') el.lyrics.querySelector('.word-display')?.remove(); activeIndex = -1; requestAnimationFrame(() => { render(); centerLine(); }); }
 densityChoice.addEventListener('change', () => setDensity(densityChoice.value));
@@ -55,7 +55,7 @@ function setWordLayout(value) { if (!['single', 'ticker'].includes(value)) value
 wordLayout.addEventListener('change', () => setWordLayout(wordLayout.value));
 try { setWordLayout(localStorage.getItem('geist-word-layout') || 'single'); } catch { setWordLayout('single'); }
 function bindSetting(id, key, fallback, apply) { const control = document.getElementById(id); const update = () => { apply(control.value); try { localStorage.setItem(key, control.value); } catch {} }; try { control.value = localStorage.getItem(key) || fallback; } catch { control.value = fallback; } control.addEventListener(control.type === 'range' ? 'input' : 'change', update); update(); }
-bindSetting('ticker-motion', 'geist-ticker-motion', 'flow', value => { document.body.dataset.tickerMotion = value; const view = el.lyrics.querySelector('.word-display'); if (view) view.dataset.word = ''; });
+bindSetting('ticker-motion', 'geist-ticker-motion', 'step', value => { document.body.dataset.tickerMotion = value; const view = el.lyrics.querySelector('.word-display'); if (view) view.dataset.word = ''; });
 bindSetting('word-scale', 'geist-word-scale', '100', value => { document.body.style.setProperty('--word-scale', Number(value) / 100); document.getElementById('word-scale-value').textContent = `${value}%`; });
 bindSetting('word-blink', 'geist-word-blink', 'off', value => { document.body.dataset.wordBlink = value; });
 const effectsChoice = document.querySelector('#effects-choice');
