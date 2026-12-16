@@ -76,14 +76,14 @@ function cleanWordTimeline(words) {
       if (character === ')' && parentheses) { parentheses--; continue; }
       if (!parentheses) text += character;
     }
-    text = text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').trim();
-    return text ? [{ ...word, text }] : [];
+    text = text.replace(/^[^\p{L}\p{N}'’]+|[^\p{L}\p{N}'’]+$/gu, '').trim();
+    return /[\p{L}\p{N}]/u.test(text) ? [{ ...word, text }] : [];
   });
 }
 
 function cleanWords(text) {
   return text.replace(/\([^)]*\)/g, '').split(/\s+/)
-    .map(word => word.replace(/^[^\p{L}\p{N}]+/u, '')).filter(word => /[\p{L}\p{N}]/u.test(word)); // trailing punctuation marks phrase ends
+    .map(word => word.replace(/^[^\p{L}\p{N}'’]+/u, '')).filter(word => /[\p{L}\p{N}]/u.test(word)); // trailing punctuation marks phrase ends
 }
 
 function labelWordTimingOption(lyrics) {
