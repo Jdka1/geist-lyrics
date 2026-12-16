@@ -202,10 +202,11 @@ async function lyrics(deckArtist, deckTitle, durationMs, bpm) {
   ]);
   if (published.source === 'local') return { ...published, wordSource: 'local' };
   const result = { ...published, wordSource: published.timedWords ? 'lrclib' : null };
-  // Word timings published for this release (AMLL, NetEase, QQ Music) outrank LRCLIB's.
+  // Word timings published for this release: AMLL and NetEase outrank LRCLIB
+  // (NetEase was closer to measured words); QQ Music fills in when none has them.
   if (amll) Object.assign(result, { timedLines: amll.timedLines, timedWords: amll.timedWords, wordSource: 'amll', amllMatch: amll.matchedBy });
   else if (ncm) Object.assign(result, { timedLines: ncm.timedLines, timedWords: ncm.timedWords, wordSource: 'netease', ncmId: ncm.ncmId });
-  else if (qq) Object.assign(result, { timedLines: qq.timedLines, timedWords: qq.timedWords, wordSource: 'qq', qqId: qq.qqId });
+  else if (qq && !result.timedWords) Object.assign(result, { timedLines: qq.timedLines, timedWords: qq.timedWords, wordSource: 'qq', qqId: qq.qqId });
   if (!result.syncedLyrics && !result.timedLines && published.error) throw new Error(published.error);
   const lines = result.timedLines?.filter(line => line.text.trim()) || lrcLines(result.syncedLyrics);
   if (!lines.length || !(durationMs > 0)) return result;
