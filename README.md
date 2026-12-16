@@ -13,7 +13,7 @@ No Spotify API is used. It has not been established that Spotify's playback API 
 
 - Fullscreen, black-background karaoke display; press `f` for browser fullscreen.
 - Local-only Node server on `127.0.0.1:8787`, an SSE feed, and a state endpoint.
-- Lyrics are retrieved from the free LRCLIB service and cached in memory.
+- Lyrics are retrieved from the free LRCLIB service and cached in memory; word timings also come from the AMLL database, NetEase and QQ Music (see below). Local files whose Rekordbox artist is empty and whose title reads "Song - Artist" are looked up as that song and artist.
 - Two-deck model: lyrics for both populated decks are fetched before either becomes active. The view switches on `activeDeck`.
 - Timing interpolates the bridge's observed position using tempo between reports. Cue, loop and beat-jump behavior still needs live testing.
 - A Swift Accessibility bridge with an initial parser based on Rekordbox 7.3.0's two-deck horizontal layout.
@@ -43,11 +43,16 @@ Use that browser window on the projector, then press `f`. Select **Display** to 
 
 ## Recording timings for 1 word mode
 
+**A few words** uses the same two timing sources as 1 word mode (recording timings or estimated), but shows short phrases. Each line is split into chunks of up to four words: faster passages get more words per chunk and slower ones fewer. Chunks break at punctuation and long pauses, never span two lines, avoid ending on words like “the” or “to”, and don't leave a single word on its own.
+
 **1 word (recording timings)** displays each word from its onset until the next word begins. The first word remains visible before its onset, and the last word stays visible after it is sung. It never silently falls back to estimates. Geist identifies the exact recording on the deck from Rekordbox's analysis files (`USBANLZ/*/ANLZ0000.2EX` names the file path or streaming track ID) and uses, in order:
 
 1. **Reviewed timings** from `config/word-timings/` (below).
 2. **Timings measured from the local audio file.** When the deck's recording is a local file, the server runs `align/word_align.py` in the background (one job at a time, `nice 15`): Demucs separates the vocal stem and the MMS forced aligner places each published lyric line's words on it. Each word is re-aligned after scrambling the published line times; only words that land on the same frames are treated as measured. The rest are interpolated between measured neighbours and marked estimated, and an alignment with under 30% measured words is rejected (for example, LRCLIB lyrics that are not what this version sings). Times include the file's encoder delay, because Rekordbox's clock counts it. Results are cached in `config/word-timings/aligned/`. Alignment typically takes about 30–40 s on an M2 Pro, so a track loaded a minute before it plays is ready in time. Install the optional aligner once with `npm run setup-align` (about 600 MB of packages and 1.3 GB of models in `build/` and `~/.cache/torch`); set `GEIST_ALIGN=off` to disable it.
-3. **LRCLIB word timings**, including alternate records with matching duration. If Rekordbox's vocal detection shows the whole timeline is offset from this recording, Geist shifts it.
+3. **AMLL TTML database word timings** ([amll-ttml-db](https://github.com/amll-dev/amll-ttml-db), CC0): hand-made syllable timings, matched by Spotify ID or by title and artists confirmed against the release duration on NetEase. The index is cached in `build/amll/`.
+4. **NetEase Cloud Music word timings (YRC)**, matched by exact title, a shared artist and a release duration within 2 s.
+5. **QQ Music word timings (QRC)**, matched the same way. QRC is encrypted with a fixed public key; `qq.mjs` decrypts it locally.
+6. **LRCLIB word timings**, including alternate records with matching duration. If Rekordbox's vocal detection shows the whole timeline is offset from this recording, Geist shifts it.
 
 Streamed tracks (Spotify, TIDAL, Beatport, SoundCloud) cannot be aligned: Rekordbox does not expose their audio and Geist does not capture or decrypt it. For them, only published word timings count as recording timings.
 
@@ -101,7 +106,13 @@ On this Mac, Rekordbox is installed at `/Applications/rekordbox 7/rekordbox.app`
 
 The Accessibility tree was inspected with a Spotify track playing on deck 1. Its title, artist, elapsed and remaining time (tenths of a second), original BPM, and adjusted BPM are exposed and have been read by the bridge. Playing is inferred from movement of the elapsed time. When both decks move, it retains the previous deck: it does not yet know which is audible, and sync-master status alone is not a reliable substitute for mixer state. Cue, loop and deck transition behavior still require live verification. Interruptions in deck updates have been observed and are still being investigated.
 
-The optional intense strobe follows the detected BPM, but its beat phase is estimated from track time; the actual Rekordbox beat grid is not available to the bridge, so it may not align with the music. It stops when the deck is paused or the state becomes stale, and is disabled under reduced-motion settings.
+The optional strobe and the Mosaic lightning effect follow Rekordbox's analysed beat grid (`/api/beatgrid`) on the smoothed deck clock. When no grid is found they estimate beat phase from BPM, and the settings panel says so. Both stop when the deck is paused or the state becomes stale, and are disabled under reduced-motion settings.
+
+## Pixel wall and Mosaic lightning
+
+**Pixel wall** (Display → Pixel wall) turns the whole screen into a grid of square LED pixels. The lyric text is lit pixel by pixel within that grid. `public/pixel-wall.js` draws the current line (or the current word, in word modes) into a hidden canvas exactly one cell per grid pixel, using the selected typeface, size and letter case. Cells the text covers light up; the rest stay dim. A faint halo surrounds the letters. The next line is drawn smaller and dimmer. You can set pixel size (4–24 px) and lyric color (blue/magenta/red sweep, theme accent, white). The DOM lyrics remain for layout and screen readers but are made transparent.
+
+**Mosaic lightning** (Party effect) lights 7×7-pixel panels on each beat in jagged bolts, spreading bursts or horizontal sweeps. Each panel fades over about half a second, with occasional white sparkles. It draws into the same grid when Pixel wall is on and behind normal lyrics when it is off. It pulses at most once per beat over part of the screen, never as a full-screen strobe. Strobe sync also adjusts its timing. It also runs during long instrumental breaks (`public/instrumental.js`, `body[data-break=on]`).
 
 ## Deliberate exclusions
 

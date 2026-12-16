@@ -6,6 +6,9 @@ import { parseDocument } from 'yaml';
 import { beatGrid, findRecording } from './beatgrid.mjs';
 import { alignedTimeline, alignment, recordingKind, resolveLocalAudio } from './alignment.mjs';
 import { vocalGuidedWords, vocalShift } from './vocal-timing.mjs';
+import { amllLyrics } from './amll.mjs';
+import { ncmLyrics } from './ncm.mjs';
+import { qqLyrics } from './qq.mjs';
 
 const port = Number(process.env.PORT || 8787);
 const root = join(process.cwd(), 'public');
@@ -178,13 +181,34 @@ function displayWords(text) {
 //  - local file: forced alignment of the lyric lines to its audio (background job);
 //  - any analysed track: Rekordbox's vocal detection, used to correct a constant
 //    offset in published timings and to guide estimated word placement.
-async function lyrics(artist, title, durationMs, bpm) {
-  const published = await publishedLyrics(artist, title, durationMs);
+// Local files without an artist tag usually show "Song - Artist" as the title.
+function songName(artist, title) {
+  if (artist) return { artist, title };
+  const parts = title.split(/\s+[-–—]\s+/);
+  return parts.length > 1 ? { artist: parts.pop(), title: parts.join(' - ') } : { artist: '', title };
+}
+
+async function lyrics(deckArtist, deckTitle, durationMs, bpm) {
+  const { artist, title } = songName(deckArtist, deckTitle);
+  const local = await localWordTimings(artist, title, durationMs);
+  if (local) return { ...local, wordSource: 'local' };
+  const found = durationMs > 0 ? await findRecording(deckTitle, durationMs, bpm).catch(() => null) : null;
+  const spotifyId = found && !found.ambiguous ? found.recording.match(/spotify:track:([A-Za-z0-9]+)/)?.[1] : null;
+  const [published, amll, ncm, qq] = await Promise.all([
+    publishedLyrics(artist, title, durationMs).catch(error => ({ source: 'LRCLIB', error: error.message })),
+    amllLyrics(artist, title, durationMs, spotifyId),
+    ncmLyrics(artist, title, durationMs),
+    qqLyrics(artist, title, durationMs)
+  ]);
   if (published.source === 'local') return { ...published, wordSource: 'local' };
   const result = { ...published, wordSource: published.timedWords ? 'lrclib' : null };
-  const lines = published.timedLines?.filter(line => line.text.trim()) || lrcLines(published.syncedLyrics);
+  // Word timings published for this release (AMLL, NetEase, QQ Music) outrank LRCLIB's.
+  if (amll) Object.assign(result, { timedLines: amll.timedLines, timedWords: amll.timedWords, wordSource: 'amll', amllMatch: amll.matchedBy });
+  else if (ncm) Object.assign(result, { timedLines: ncm.timedLines, timedWords: ncm.timedWords, wordSource: 'netease', ncmId: ncm.ncmId });
+  else if (qq) Object.assign(result, { timedLines: qq.timedLines, timedWords: qq.timedWords, wordSource: 'qq', qqId: qq.qqId });
+  if (!result.syncedLyrics && !result.timedLines && published.error) throw new Error(published.error);
+  const lines = result.timedLines?.filter(line => line.text.trim()) || lrcLines(result.syncedLyrics);
   if (!lines.length || !(durationMs > 0)) return result;
-  const found = await findRecording(title, durationMs, bpm).catch(() => null);
   const kind = found && !found.ambiguous ? recordingKind(found.recording) : 'unknown';
   result.recording = { kind, ambiguous: Boolean(found?.ambiguous), vocalActivity: Boolean(found?.vocal && !found.ambiguous) };
   if (found?.vocal && !found.ambiguous) {
@@ -196,7 +220,7 @@ async function lyrics(artist, title, durationMs, bpm) {
       if (shift) {
         result.timedLines = result.timedLines.map(line => ({ ...line, at: line.at + shift }));
         result.timedWords = result.timedWords.map(word => ({ ...word, at: word.at + shift }));
-        result.wordSource = 'lrclib+vocal-offset';
+        result.wordSource = `${result.wordSource}+vocal-offset`;
         result.offsetMs = shift;
       }
     }
@@ -237,8 +261,8 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/health') return sendJson(res, 200, { ok: true, mode: process.env.GEIST_DEMO ? 'demo' : 'bridge', stateAgeMs: Date.now() - state.updatedAt });
   if (req.method === 'GET' && url.pathname === '/api/lyrics') {
     const artist = url.searchParams.get('artist'), title = url.searchParams.get('title');
-    if (!artist || !title) return sendJson(res, 400, { error: 'artist and title are required' });
-    try { return sendJson(res, 200, await lyrics(artist, title, Number(url.searchParams.get('durationMs')), Number(url.searchParams.get('bpm')) || 0)); } catch (error) { return sendJson(res, 502, { error: error.message }); }
+    if (!title) return sendJson(res, 400, { error: 'title is required' });
+    try { return sendJson(res, 200, await lyrics(artist || '', title, Number(url.searchParams.get('durationMs')), Number(url.searchParams.get('bpm')) || 0)); } catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/beatgrid') {
     const title = url.searchParams.get('title'), durationMs = Number(url.searchParams.get('durationMs')), bpm = Number(url.searchParams.get('bpm'));
@@ -246,6 +270,7 @@ const server = http.createServer(async (req, res) => {
     try { return sendJson(res, 200, (await beatGrid(title, durationMs, bpm)) || { beats: [] }); } catch (error) { return sendJson(res, 500, { error: error.message }); }
   }
   if (req.method === 'POST' && url.pathname === '/api/state') {
+    if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) || req.headers.origin) return sendJson(res, 403, { error: 'local bridge only' });
     let text = ''; for await (const chunk of req) text += chunk;
     try {
       const incoming = JSON.parse(text);
@@ -260,4 +285,4 @@ const server = http.createServer(async (req, res) => {
   try { await stat(file); res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }); createReadStream(file).pipe(res); }
   catch { sendJson(res, 404, { error: 'not found' }); }
 });
-server.listen(port, '127.0.0.1', () => console.log(`GΞIST Lyrics: http://127.0.0.1:${port}`));
+server.listen(port, '0.0.0.0', () => console.log(`GΞIST Lyrics: http://127.0.0.1:${port}`));

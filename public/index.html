@@ -16,11 +16,11 @@
     <button id="sync-reset" class="sync-reset" type="button">Reset timing</button>
     <label class="setting-label" for="strobe-offset">STROBE SYNC <output id="strobe-offset-value">0 ms</output></label>
     <input id="strobe-offset" type="range" min="-300" max="300" step="5" value="0" aria-label="Strobe sync offset">
-    <p class="sync-hint">Applies to the strobe. Negative flashes earlier; positive flashes later.</p>
+    <p class="sync-hint">Applies to the strobe and mosaic lightning. Negative flashes earlier; positive flashes later.</p>
     <button id="strobe-offset-reset" class="sync-reset" type="button">Reset strobe sync</button>
     </details>
     <label class="setting-label" for="density-choice">LYRICS ON SCREEN</label>
-    <select id="density-choice" aria-label="Lyrics on screen"><option value="full">Surrounding lines</option><option value="two">Current and next line</option><option value="word">1 word (recording timings)</option><option value="word-estimate">1 word (estimated)</option></select>
+    <select id="density-choice" aria-label="Lyrics on screen"><option value="full">Surrounding lines</option><option value="two">Current and next line</option><option value="word">1 word (recording timings)</option><option value="word-estimate">1 word (estimated)</option><option value="phrase">Few words (recording timings)</option><option value="phrase-estimate">Few words (estimated)</option></select>
     <details name="settings-section" class="settings-section"><summary>Colors</summary>
     <p class="setting-label">COLOR</p>
     <div class="theme-options" role="group" aria-label="Display style">
@@ -36,6 +36,18 @@
       <button class="theme-option" data-choice="impact" aria-pressed="false"><span class="swatch swatch-impact">Aa</span><span><strong>Impact</strong><small>Maximum contrast</small></span></button>
     </div>
     </details>
+    <details name="settings-section" class="settings-section"><summary>Pixel wall</summary>
+    <label class="setting-label" for="pixel-choice">PIXEL WALL</label>
+    <select id="pixel-choice" aria-label="Pixel wall"><option value="off">Off</option><option value="on">On — whole screen is an LED grid, lyrics lit pixel by pixel</option></select>
+    <div id="pixel-settings" hidden>
+    <label class="setting-label" for="pixel-size">PIXEL SIZE <output id="pixel-size-value">9 px</output></label>
+    <input id="pixel-size" type="range" min="4" max="24" step="1" value="9" aria-label="Pixel size">
+    <button id="pixel-size-reset" class="sync-reset" type="button">Reset pixel size</button>
+    <label class="setting-label" for="pixel-color">LYRIC PIXEL COLOR</label>
+    <select id="pixel-color" aria-label="Lyric pixel color"><option value="sweep">Sweep — blue, magenta, red</option><option value="accent">Theme accent</option><option value="white">White</option></select>
+    <p class="sync-hint">Uses the selected typeface, size and letter case. Pair with the Mosaic lightning party effect.</p>
+    </div>
+    </details>
     <details name="settings-section" class="settings-section"><summary>Party effects and strobe</summary>
     <label class="setting-label" for="trance-choice">HYPNOTIC BACKGROUND</label>
     <select id="trance-choice" aria-label="Hypnotic background"><option value="off">Off</option><option value="liquid">Liquid — flowing color blobs</option><option value="spiral">Spiral — turning vortex</option><option value="tunnel">Tunnel — rings drifting outward</option><option value="aurora">Aurora — drifting light curtains</option><option value="kaleido">Kaleidoscope — mirrored turning petals</option><option value="plasma">Plasma — rippling electric color</option><option value="lava">Lava — rising molten blobs</option><option value="ripple">Ripple — interfering water rings</option><option value="moire">Moiré — shimmering line interference</option></select>
@@ -44,8 +56,13 @@
     <input id="trance-speed" type="range" min="25" max="300" step="5" value="100" aria-label="Hypnotic speed">
     <button id="trance-speed-reset" class="sync-reset" type="button">Reset hypnotic speed</button>
     </div>
+    <label class="setting-label" for="break-choice">DROP ANIMATIONS</label>
+    <select id="break-choice" aria-label="Drop animations"><option value="animate">On — animate every drop</option><option value="off">Off</option></select>
+    <p class="sync-hint">Runs in Rekordbox drop phrases: dimmed behind the lyrics while someone sings, full screen when no one does. Intros, build-ups and breakdowns get none. Lyrics are always hidden while no one sings and appear as the singing starts.</p>
+    <p id="break-note" class="sync-hint" hidden></p>
     <label class="setting-label" for="effects-choice">PARTY EFFECT</label>
-    <select id="effects-choice" aria-label="Party effect"><option value="off">Off</option><option value="pulse">Pulse — breathing emphasis</option><option value="flash">Color flash — slow color changes</option><option value="strobe">Strobe — intense flashing lights on the beat</option></select>
+    <select id="effects-choice" aria-label="Party effect"><option value="off">Off</option><option value="pulse">Pulse — breathing emphasis</option><option value="flash">Color flash — slow color changes</option><option value="mosaic">Mosaic lightning — square LED tiles pulse on the beat</option><option value="strobe">Strobe — intense flashing lights on the beat</option></select>
+    <div id="mosaic-settings" hidden><p id="mosaic-note" class="sync-hint">Waiting for a playing deck.</p></div>
     <div id="strobe-settings" hidden>
     <p id="strobe-note" class="sync-hint">Intense flashing.</p>
     <label class="setting-label" for="strobe-division">STROBE TIMING</label>
@@ -78,6 +95,9 @@
     <label class="setting-label" for="preview-choice">READ-AHEAD PREVIEW</label>
     <select id="preview-choice" aria-label="Read-ahead preview"><option value="off">Off — word only</option><option value="next-words">Next words — under the word</option><option value="rest-of-line">Rest of line — under the word</option><option value="full-line">Whole line, current word lit — under the word</option><option value="next-line">Next line — bottom of screen</option><option value="strip-horizontal">Lyric strip — horizontal, word centered</option><option value="strip-vertical">Lyric strip — vertical, word centered</option></select>
     <div id="strip-settings" hidden>
+    <div id="phrase-settings" hidden><label class="setting-label" for="phrase-count">MAX WORDS PER PHRASE <output id="phrase-count-value">3</output></label>
+    <input id="phrase-count" type="range" min="2" max="6" step="1" value="3" aria-label="Maximum words per phrase">
+    <button id="phrase-count-reset" class="sync-reset" type="button">Reset phrase words</button></div>
     <label class="setting-label" for="strip-count">STRIP WORDS PER SIDE <output id="strip-count-value">6</output></label>
     <input id="strip-count" type="range" min="1" max="20" step="1" value="6" aria-label="Strip words per side">
     <button id="strip-count-reset" class="sync-reset" type="button">Reset strip words</button>
@@ -89,4 +109,6 @@
     <p class="hint">Your selection is saved on this browser.</p>
   </aside>
   <script src="/app.js"></script>
+  <script src="/pixel-wall.js"></script>
+  <script src="/instrumental.js"></script>
 </body></html>

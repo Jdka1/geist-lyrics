@@ -139,6 +139,11 @@ export async function alignment(audio, lines, label) {
   const key = cacheKey(audio, lines);
   const known = jobs.get(key);
   if (known?.state === 'done') return { state: 'done', record: known.record };
+  if (known?.state === 'queued') {
+    // The deck asked again: it is loaded now, so it goes ahead of queued work.
+    queue.splice(queue.indexOf(known), 1);
+    queue.unshift(known);
+  }
   if (known && known.state !== 'failed') return { state: 'pending' };
   if (known?.state === 'failed') return { state: 'failed', reason: known.error };
   try {

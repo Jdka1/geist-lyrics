@@ -14,17 +14,17 @@ function ensureLyrics(track) {
   const recording = { durationMs, polls: 0 };
   const load = async () => {
     try {
-      const query = new URLSearchParams({ artist: track.artist, title: track.title, durationMs, bpm: baseBpm(track) || 0 });
+      const query = new URLSearchParams({ artist: track.artist || '', title: track.title, durationMs, bpm: baseBpm(track) || 0 });
       const response = await fetch(`/api/lyrics?${query}`);
-      if (!response.ok) return { lines: [], words: [] };
+      if (!response.ok) throw new Error(`Lyrics request failed: ${response.status}`);
       const data = await response.json();
       return { lines: data.timedLines || parseLrc(data.syncedLyrics), words: data.timedWords || [], guided: data.guidedWords || [], wordSource: data.wordSource, alignment: data.alignment };
     } catch {
-      return { lines: [], words: [] };
+      return { lines: [], words: [], retry: true };
     }
   };
   // While the server aligns the local recording, keep showing what exists and swap in the result when ready.
-  const poll = lyrics => { if (lyrics.alignment?.state === 'pending' && recording.polls++ < 120) setTimeout(() => load().then(next => { recording.ready = Promise.resolve(next); poll(next); }), 5000); };
+  const poll = lyrics => { if (lyrics.retry || (lyrics.alignment?.state === 'pending' && recording.polls++ < 120)) setTimeout(() => load().then(next => { recording.ready = Promise.resolve(next); poll(next); }), 5000); };
   recording.ready = load();
   recording.ready.then(poll);
   recordings.push(recording);
@@ -32,13 +32,14 @@ function ensureLyrics(track) {
   return recording;
 }
 function activeTrack() { return state?.decks?.[state.activeDeck]; }
-function wordMode() { return ['word', 'word-estimate'].includes(document.body.dataset.density); }
+function wordMode() { return ['word', 'word-estimate', 'phrase', 'phrase-estimate'].includes(document.body.dataset.density); }
+function phraseMode() { return document.body.dataset.density?.startsWith('phrase'); }
 function centerLine() { const roll = el.lyrics.querySelector('.lyric-roll'), line = roll?.children[activeIndex]; if (!line) return; const y = el.lyrics.clientHeight / 2 - line.offsetTop - line.offsetHeight / 2; if (firstPlacement) { roll.style.transition = 'none'; roll.style.transform = `translate3d(0, ${y}px, 0)`; void roll.offsetHeight; roll.style.removeProperty('transition'); firstPlacement = false; } else { roll.style.transform = `translate3d(0, ${y}px, 0)`; } }
 function displayLines(lines) { activeIndex = -1; firstPlacement = true; el.lyrics.replaceChildren(); if (!lines.length) { const notice = document.createElement('p'); notice.className = 'notice'; notice.textContent = 'No time-synced lyrics are available for this track.'; el.lyrics.append(notice); return; } const roll = document.createElement('div'); roll.className = 'lyric-roll'; for (const line of lines) { const row = document.createElement('p'); row.className = 'line distant'; row.textContent = line.text; roll.append(row); } el.lyrics.append(roll); }
 let currentSong;
 async function render() {
  const track = activeTrack();
- if (!track?.artist || !track?.title) return;
+ if (!track?.title) return;
  const recording = ensureLyrics(track);
  if (recording !== currentLyrics) {
    // A new song starts with no manual sync offset (a page reload keeps it).
@@ -49,7 +50,7 @@ async function render() {
    if (changed && syncOffsetMs) setSync(0);
    currentLyrics = recording;
    displayedLyrics = undefined;
-   el.track.textContent = `${track.artist} — ${track.title}`;
+   el.track.textContent = track.artist ? `${track.artist} — ${track.title}` : track.title;
    el.lyrics.replaceChildren();
  }
  const lyrics = await recording.ready;
@@ -82,14 +83,15 @@ function cleanWordTimeline(words) {
 
 function cleanWords(text) {
   return text.replace(/\([^)]*\)/g, '').split(/\s+/)
-    .map(word => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean);
+    .map(word => word.replace(/^[^\p{L}\p{N}]+/u, '')).filter(word => /[\p{L}\p{N}]/u.test(word)); // trailing punctuation marks phrase ends
 }
 
 function labelWordTimingOption(lyrics) {
-  const option = document.querySelector('#density-choice option[value="word"]');
   const available = !lyrics || lyrics.words.length > 0;
   const aligning = lyrics?.alignment?.state === 'pending';
-  option.textContent = available ? '1 word (recording timings)' : aligning ? '1 word (recording timings — aligning to this recording…)' : '1 word (recording timings — unavailable for this song)';
+  const suffix = available ? '' : aligning ? ' — aligning to this recording…' : ' — unavailable for this song';
+  document.querySelector('#density-choice option[value="word"]').textContent = `1 word (recording timings${suffix})`;
+  document.querySelector('#density-choice option[value="phrase"]').textContent = `Few words (recording timings${suffix})`;
 }
 
 function estimateWords(lines) {
@@ -108,15 +110,15 @@ function indexWords(words, lines) {
   });
 }
 
-function previewParts(timeline, index, current) {
+function previewParts(timeline, index, current, first = index) {
   const mode = document.body.dataset.preview;
   if (!mode || mode === 'off') return null;
-  const upcoming = index + 1;
+  const upcoming = index + 1; // index is the last word on screen, first the first
   const anchor = timeline[current ? index : upcoming];
   if (!anchor) return null;
   const lineWords = line => timeline.filter(word => word.line === line);
   if (mode === 'next-words') return upcoming < timeline.length ? { place: 'below', words: timeline.slice(upcoming, upcoming + 4).map(word => ({ text: word.text })) } : null;
-  if (mode === 'full-line') return { place: 'below', words: lineWords(anchor.line).map(word => ({ text: word.text, on: current && word === timeline[index] })) };
+  if (mode === 'full-line') return { place: 'below', words: lineWords(anchor.line).map(word => { const n = timeline.indexOf(word); return { text: word.text, on: current && n >= first && n <= index }; }) };
   if (mode === 'rest-of-line') {
     const rest = timeline.slice(upcoming).filter(word => word.line === anchor.line);
     if (rest.length) return { place: 'below', words: rest.map(word => ({ text: word.text })) };
@@ -130,6 +132,28 @@ function previewParts(timeline, index, current) {
   return null;
 }
 
+// Few-words mode: each lyric line is split into balanced phrases of at most phraseCount words,
+// so a 4-word line at max 3 becomes 2+2 rather than 3+1. A phrase appears when its first word starts.
+let phraseCount = 3;
+function phraseStarts(timeline) {
+  const starts = new Uint8Array(timeline.length);
+  for (let i = 0; i < timeline.length;) {
+    let end = i;
+    while (end + 1 < timeline.length && timeline[end + 1].line === timeline[i].line) end++;
+    const n = end - i + 1, chunks = Math.ceil(n / phraseCount);
+    for (let c = 0; c < chunks; c++) starts[i + Math.round(c * n / chunks)] = 1;
+    i = end + 1;
+  }
+  return starts;
+}
+function phraseRange(timeline, index) {
+  const starts = timeline.phraseStarts?.count === phraseCount ? timeline.phraseStarts : (timeline.phraseStarts = Object.assign(phraseStarts(timeline), { count: phraseCount }));
+  let first = index, last = index;
+  while (first > 0 && !starts[first]) first--;
+  while (last + 1 < timeline.length && !starts[last + 1]) last++;
+  return [first, last];
+}
+
 let stripCount = 6;
 function fillStrip(target, words, previous) {
   target.replaceChildren(...words.map(word => {
@@ -140,21 +164,22 @@ function fillStrip(target, words, previous) {
     return span;
   }));
 }
-function renderStrip(view, timeline, index) {
+function renderStrip(view, timeline, index, last = index) {
   const mode = document.body.dataset.preview;
   const count = mode?.startsWith('strip-') ? stripCount : 0;
-  const key = count ? `${mode}:${index}` : '';
+  const key = count ? `${mode}:${index}:${last}` : '';
   const before = view.querySelector('.word-before'), after = view.querySelector('.word-after');
   if (before.dataset.key === key) return;
   before.dataset.key = key;
   const start = Math.max(0, index - count);
   fillStrip(before, count ? timeline.slice(start, index) : [], timeline[start - 1]);
-  fillStrip(after, count ? timeline.slice(index + 1, index + 1 + count) : [], timeline[index]);
+  fillStrip(after, count ? timeline.slice(last + 1, last + 1 + count) : [], timeline[last]);
 }
 
 function renderWords(track) {
   const { lines, words } = displayedLyrics;
-  const estimate = document.body.dataset.density === 'word-estimate'; // never fall back silently
+  const density = document.body.dataset.density;
+  const estimate = density.endsWith('-estimate'); // never fall back silently
   // Estimates follow Rekordbox's vocal detection for this recording when it is available.
   const timeline = estimate
     ? (displayedLyrics.estimatedWords ??= cleanWordTimeline(displayedLyrics.guided?.length ? displayedLyrics.guided : estimateWords(lines)))
@@ -163,7 +188,7 @@ function renderWords(track) {
   if (!timeline.length && !notice) {
     notice = document.createElement('p');
     notice.className = 'notice word-notice';
-    notice.textContent = estimate ? 'No time-synced lyrics are available for this track.' : displayedLyrics.alignment?.state === 'pending' ? 'Measuring word timings from this recording…' : 'This song has no recording word timings. Choose “1 word (estimated)” to use estimated timing.';
+    notice.textContent = estimate ? 'No time-synced lyrics are available for this track.' : displayedLyrics.alignment?.state === 'pending' ? 'Measuring word timings from this recording…' : `This song has no recording word timings. Choose “${phraseMode() ? 'Few words' : '1 word'} (estimated)” to use estimated timing.`;
     el.lyrics.append(notice);
   }
   let view = el.lyrics.querySelector('.word-display');
@@ -176,14 +201,15 @@ function renderWords(track) {
     el.lyrics.append(view);
   }
   const time = position(track);
-  const index = Math.max(0, timeline.findLastIndex(word => word.at <= time));
-  const word = timeline[index];
-  const current = Boolean(word);
-  const text = current ? word.text : '';
+  let first, last, text;
   const main = view.querySelector('.word-main');
+  first = last = Math.max(0, timeline.findLastIndex(word => word.at <= time));
+  if (phraseMode()) [first, last] = phraseRange(timeline, first);
+  text = timeline.slice(first, last + 1).map(word => word.text).join(' ');
   if (main.textContent !== text) main.textContent = text;
-  renderStrip(view, timeline, index);
-  const parts = previewParts(timeline, index, current);
+  const current = Boolean(text);
+  renderStrip(view, timeline, first, last);
+  const parts = previewParts(timeline, last, current, first);
   const key = parts ? `${parts.place}\u0000${parts.words.map(part => (part.on ? '*' : '') + part.text).join('\u0000')}` : '';
   const preview = view.querySelector('.word-preview');
   if (preview.dataset.key === key) return;
@@ -205,9 +231,11 @@ function updateWords() {
 }
 requestAnimationFrame(updateWords);
 
-function update(next) { state = next; feedClocks(next); for (const track of Object.values(next.decks || {})) if (track?.artist && track?.title) ensureLyrics(track); const track = activeTrack(); el.status.textContent = track ? (track.playing ? '' : 'Paused') : 'Waiting for deck'; el.status.className = track ? 'status live' : 'status warn'; if (!track) { currentLyrics = undefined; displayedLyrics = undefined; el.track.textContent = 'Awaiting Rekordbox…'; el.lyrics.innerHTML = '<p class="notice">Waiting for a track in Rekordbox.</p>'; } else render(); }
-const events = new EventSource('/events'); events.addEventListener('state', e => update(JSON.parse(e.data))); events.onerror = () => { el.status.textContent = 'Reconnecting'; el.status.className = 'status warn'; };
-setInterval(() => { if (!state) return; if (Date.now() - state.updatedAt > 3000) { el.status.textContent = 'Waiting for Rekordbox'; el.status.className = 'status warn'; return; } render(); }, 180);
+function update(next) { state = next; feedClocks(next); for (const track of Object.values(next.decks || {})) if (track?.title) ensureLyrics(track); const track = activeTrack(); setStatus(track ? (track.playing ? '' : 'Paused') : 'Waiting for deck', track ? 'live' : 'warn'); if (!track) { if (el.lyrics.dataset.empty) return; el.lyrics.dataset.empty = '1'; currentLyrics = undefined; displayedLyrics = undefined; el.track.textContent = 'Awaiting Rekordbox…'; el.lyrics.innerHTML = '<p class="notice">Waiting for a track in Rekordbox.</p>'; } else { delete el.lyrics.dataset.empty; render(); } }
+// Deck state arrives ~30 times a second; only touch the DOM when the status changes.
+function setStatus(text, kind) { if (el.status.textContent !== text) el.status.textContent = text; if (el.status.className !== `status ${kind}`) el.status.className = `status ${kind}`; }
+const events = new EventSource('/events'); events.addEventListener('state', e => update(JSON.parse(e.data))); events.onerror = () => setStatus('Reconnecting', 'warn');
+setInterval(() => { if (!state) return; if (Date.now() - state.updatedAt > 3000) { setStatus('Waiting for Rekordbox', 'warn'); return; } render(); }, 180);
 function settings(open) { el.settings.hidden = !open; el.toggle.setAttribute('aria-expanded', String(open)); if (open) document.querySelector('#density-choice').focus(); else el.toggle.focus(); }
 el.toggle.addEventListener('click', () => settings(el.settings.hidden)); document.querySelector('#settings-close').addEventListener('click', () => settings(false));
 document.addEventListener('pointerdown', e => { if (!el.settings.hidden && !el.settings.contains(e.target) && !el.toggle.contains(e.target)) settings(false); });
@@ -272,7 +300,7 @@ function setMotion(motion) { if (![...motionChoice.options].some(option => optio
 motionChoice.addEventListener('change', () => setMotion(motionChoice.value));
 try { if (!localStorage.getItem('geist-line-glide-v1')) { localStorage.setItem('geist-motion', 'glide'); localStorage.setItem('geist-line-glide-v1', '1'); } setMotion(localStorage.getItem('geist-motion') || 'glide'); } catch { setMotion('glide'); }
 const densityChoice = document.querySelector('#density-choice');
-function setDensity(density) { if (![...densityChoice.options].some(option => option.value === density)) density = 'full'; document.body.dataset.density = density; densityChoice.value = density; document.querySelector('#line-settings').hidden = wordMode(); document.querySelector('#word-settings').hidden = !wordMode(); try { localStorage.setItem('geist-density', density); } catch {} el.lyrics.querySelector('.word-display')?.remove(); el.lyrics.querySelector('.word-notice')?.remove(); activeIndex = -1; requestAnimationFrame(() => { render(); centerLine(); }); }
+function setDensity(density) { if (![...densityChoice.options].some(option => option.value === density)) density = 'full'; document.body.dataset.density = density; densityChoice.value = density; document.querySelector('#line-settings').hidden = wordMode(); document.querySelector('#word-settings').hidden = !wordMode(); document.querySelector('#phrase-settings').hidden = !phraseMode(); try { localStorage.setItem('geist-density', density); } catch {} el.lyrics.querySelector('.word-display')?.remove(); el.lyrics.querySelector('.word-notice')?.remove(); activeIndex = -1; requestAnimationFrame(() => { render(); centerLine(); }); }
 densityChoice.addEventListener('change', () => setDensity(densityChoice.value));
 try { setDensity(localStorage.getItem('geist-density') || 'full'); } catch { setDensity('full'); }
 const previewChoice = document.querySelector('#preview-choice');
@@ -280,7 +308,7 @@ function setPreview(preview) { if (![...previewChoice.options].some(option => op
 previewChoice.addEventListener('change', () => setPreview(previewChoice.value));
 try { setPreview(localStorage.getItem('geist-word-preview') || 'full-line'); } catch { setPreview('full-line'); }
 const effectsChoice = document.querySelector('#effects-choice');
-function setEffects(effect) { if (![...effectsChoice.options].some(option => option.value === effect)) effect = 'off'; document.body.dataset.effects = effect; effectsChoice.value = effect; document.querySelector('#strobe-settings').hidden = effect !== 'strobe'; try { localStorage.setItem('geist-effects', effect); } catch {} }
+function setEffects(effect) { if (![...effectsChoice.options].some(option => option.value === effect)) effect = 'off'; document.body.dataset.effects = effect; effectsChoice.value = effect; document.querySelector('#strobe-settings').hidden = effect !== 'strobe'; document.querySelector('#mosaic-settings').hidden = effect !== 'mosaic'; try { localStorage.setItem('geist-effects', effect); } catch {} }
 effectsChoice.addEventListener('change', () => setEffects(effectsChoice.value));
 try { const effect = localStorage.getItem('geist-effects') || ''; if (effect.startsWith('trance-')) { localStorage.setItem('geist-trance', effect.slice(7)); localStorage.setItem('geist-effects', 'off'); } } catch {}
 try { if (!localStorage.getItem('geist-beat-strobe-v1')) { if (localStorage.getItem('geist-effects') === 'strobe') localStorage.setItem('geist-effects', 'off'); localStorage.setItem('geist-beat-strobe-v1', '1'); } setEffects(localStorage.getItem('geist-effects') || 'off'); } catch { setEffects('off'); }
@@ -447,6 +475,11 @@ function setStripCount(value) { stripCount = Math.max(1, Math.min(20, Math.round
 stripSlider.addEventListener('input', () => setStripCount(stripSlider.value));
 document.querySelector('#strip-count-reset').addEventListener('click', () => setStripCount(6));
 try { setStripCount(localStorage.getItem('geist-strip-count') || 6); } catch { setStripCount(6); }
+const phraseSlider = document.querySelector('#phrase-count'), phraseValue = document.querySelector('#phrase-count-value');
+function setPhraseCount(value) { phraseCount = Math.max(2, Math.min(6, Math.round(Number(value)) || 3)); phraseSlider.value = phraseCount; phraseValue.textContent = phraseCount; el.lyrics.querySelector('.word-before')?.removeAttribute('data-key'); try { localStorage.setItem('geist-phrase-count', phraseCount); } catch {} }
+phraseSlider.addEventListener('input', () => setPhraseCount(phraseSlider.value));
+document.querySelector('#phrase-count-reset').addEventListener('click', () => setPhraseCount(3));
+try { setPhraseCount(localStorage.getItem('geist-phrase-count') || 3); } catch { setPhraseCount(3); }
 // After collapsing a section from its pinned header, keep that header in view instead of leaving the panel scrolled past it.
 // Only one section opens at a time (shared details name). Keep the header you acted on in view.
 for (const section of document.querySelectorAll('.settings-section')) section.addEventListener('toggle', () => {
@@ -461,6 +494,8 @@ function setTranceSpeed(value) { const speed = Math.max(25, Math.min(300, Number
 tranceSlider.addEventListener('input', () => setTranceSpeed(tranceSlider.value));
 document.querySelector('#trance-speed-reset').addEventListener('click', () => setTranceSpeed(100));
 try { setTranceSpeed(localStorage.getItem('geist-trance-speed') || 100); } catch { setTranceSpeed(100); }
+// Moving parts of some hypnotic backgrounds, animated by transform only so they never repaint.
+{ const layers = document.createElement('div'); layers.className = 'trance-layers'; layers.setAttribute('aria-hidden', 'true'); layers.innerHTML = '<i></i><i></i><i></i><i></i>'; document.querySelector('#stage').prepend(layers); }
 const tranceChoice = document.querySelector('#trance-choice');
 function setTrance(value) { if (![...tranceChoice.options].some(option => option.value === value)) value = 'off'; tranceChoice.value = value; if (value === 'off') delete document.body.dataset.trance; else document.body.dataset.trance = value; document.querySelector('#trance-settings').hidden = value === 'off'; try { localStorage.setItem('geist-trance', value); } catch {} }
 tranceChoice.addEventListener('change', () => setTrance(tranceChoice.value));
