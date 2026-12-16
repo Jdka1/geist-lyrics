@@ -9,6 +9,16 @@
   </main>
   <aside id="settings" class="settings" aria-label="Display settings" hidden>
     <div class="panel-heading"><div><span class="eyebrow">GΞIST / DISPLAY</span><h1>Display settings</h1></div><button id="settings-close" class="icon-button" aria-label="Close settings">×</button></div>
+    <details name="settings-section" class="settings-section" open><summary>Sync</summary>
+    <label class="setting-label" for="sync-offset">LYRIC SYNC <output id="sync-value">0.00 s</output></label>
+    <input id="sync-offset" type="range" min="-1" max="1" step="0.01" value="0" aria-label="Lyric sync offset">
+    <p class="sync-hint">Negative shows lyrics earlier; positive shows them later.</p>
+    <button id="sync-reset" class="sync-reset" type="button">Reset timing</button>
+    <label class="setting-label" for="strobe-offset">STROBE SYNC <output id="strobe-offset-value">0 ms</output></label>
+    <input id="strobe-offset" type="range" min="-300" max="300" step="5" value="0" aria-label="Strobe sync offset">
+    <p class="sync-hint">Applies to the strobe. Negative flashes earlier; positive flashes later.</p>
+    <button id="strobe-offset-reset" class="sync-reset" type="button">Reset strobe sync</button>
+    </details>
     <label class="setting-label" for="density-choice">LYRICS ON SCREEN</label>
     <select id="density-choice" aria-label="Lyrics on screen"><option value="full">Surrounding lines</option><option value="two">Current and next line</option><option value="word">1 word (recording timings)</option><option value="word-estimate">1 word (estimated)</option></select>
     <details name="settings-section" class="settings-section"><summary>Colors</summary>
@@ -49,10 +59,6 @@
     <input id="strobe-length" type="range" min="2" max="60" step="1" value="20" aria-label="Flash length">
     <p class="sync-hint">Share of each beat interval that the flash stays on.</p>
     <button id="strobe-length-reset" class="sync-reset" type="button">Reset flash length</button>
-    <label class="setting-label" for="strobe-offset">STROBE SYNC <output id="strobe-offset-value">0 ms</output></label>
-    <input id="strobe-offset" type="range" min="-300" max="300" step="5" value="0" aria-label="Strobe sync offset">
-    <p class="sync-hint">Negative flashes earlier; positive flashes later.</p>
-    <button id="strobe-offset-reset" class="sync-reset" type="button">Reset strobe sync</button>
     </div>
     </details>
     <details name="settings-section" class="settings-section"><summary>Typeface and size</summary>
@@ -63,12 +69,6 @@
     <button id="size-reset" class="sync-reset" type="button">Reset lyric size</button>
     <label class="setting-label" for="case-choice">LETTER CASE</label>
     <select id="case-choice" aria-label="Lyric letter case"><option value="original">Original</option><option value="uppercase">UPPERCASE</option></select>
-    </details>
-    <details name="settings-section" class="settings-section"><summary>Lyric timing</summary>
-    <label class="setting-label" for="sync-offset">LYRIC SYNC <output id="sync-value">0.00 s</output></label>
-    <input id="sync-offset" type="range" min="-1" max="1" step="0.01" value="0" aria-label="Lyric sync offset">
-    <p class="sync-hint">Negative shows lyrics earlier; positive shows them later.</p>
-    <button id="sync-reset" class="sync-reset" type="button">Reset timing</button>
     </details>
     <details name="settings-section" id="line-settings" class="settings-section"><summary>Line lyrics</summary>
     <label class="setting-label" for="motion-choice">LYRIC MOTION</label>
