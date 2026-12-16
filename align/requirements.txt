@@ -1,0 +1,5 @@
+# Optional local word aligner (see align/word_align.py).
+# torchaudio 2.9 removed forced_align, so stay on 2.8.
+torch==2.8.0
+torchaudio==2.8.0
+demucs==4.1.0

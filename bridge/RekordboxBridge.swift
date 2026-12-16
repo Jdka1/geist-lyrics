@@ -4,7 +4,7 @@ import Foundation
 
 struct Node { let role: String; let title: String; let value: String; let help: String }
 struct Track: Encodable { let artist: String; let title: String; let positionMs: Int; let durationMs: Int; let tempo: Double; let bpm: Double; let playing: Bool }
-struct Payload: Encodable { let activeDeck: String; let decks: [String: Track?] }
+struct Payload: Encodable { let activeDeck: String; let decks: [String: Track?]; var sampledAt: Double? = nil }
 func value(_ element: AXUIElement, _ attribute: String) -> AnyObject? { var output: CFTypeRef?; return AXUIElementCopyAttributeValue(element, attribute as CFString, &output) == .success ? output : nil }
 func nodes(_ root: AXUIElement) -> [Node] {
     var queue = [root], result: [Node] = []; var i = 0
@@ -72,14 +72,17 @@ while true {
     if let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.pioneerdj.rekordboxdj").first {
         let root = AXUIElementCreateApplication(app.processIdentifier)
         let windows = value(root, kAXWindowsAttribute) as? [AXUIElement] ?? []
+        let readStart = Date().timeIntervalSince1970
         let all = windows.flatMap { nodes($0) }
+        let sampledAt = (readStart + Date().timeIntervalSince1970) / 2 * 1000
         if inspect {
             for (index, node) in all.enumerated() {
                 let record = ["index": String(index), "role": node.role, "title": node.title, "value": node.value, "help": node.help]
                 if let data = try? JSONSerialization.data(withJSONObject: record, options: [.sortedKeys]) { print(String(decoding: data, as: UTF8.self)) }
             }; exit(0)
         }
-        if let payload = parse(all), let data = try? JSONEncoder().encode(payload) { print(String(decoding: data, as: UTF8.self)); fflush(stdout) }
+        if var payload = parse(all) { payload.sampledAt = sampledAt.rounded()
+            if let data = try? JSONEncoder().encode(payload) { print(String(decoding: data, as: UTF8.self)); fflush(stdout) } }
     } else if inspect { fputs("Rekordbox is not running.\n", stderr); exit(3) }
     Thread.sleep(forTimeInterval: 0.25)
 }

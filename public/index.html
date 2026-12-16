@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GΞIST Lyrics</title><link rel="stylesheet" href="/style.css"></head>
 <body data-theme="geist">
   <main id="stage" aria-live="polite">
+    <div class="lasers" aria-hidden="true"><span style="--x:8%;--c:#00f0ff;--from:-55deg;--to:35deg;--d:2.6s;--delay:0s"></span><span style="--x:22%;--c:#ff2fd2;--from:40deg;--to:-30deg;--d:3.1s;--delay:-0.8s"></span><span style="--x:38%;--c:#39ff14;--from:-35deg;--to:50deg;--d:2.2s;--delay:-1.5s"></span><span style="--x:62%;--c:#00f0ff;--from:30deg;--to:-50deg;--d:2.8s;--delay:-0.4s"></span><span style="--x:78%;--c:#ff2fd2;--from:-40deg;--to:25deg;--d:3.4s;--delay:-2s"></span><span style="--x:92%;--c:#39ff14;--from:45deg;--to:-35deg;--d:2.4s;--delay:-1.1s"></span><span style="--x:15%;--c:#7a5cff;--from:150deg;--to:215deg;--d:3.6s;--delay:-0.6s" data-top></span><span style="--x:50%;--c:#ff2f5e;--from:210deg;--to:150deg;--d:2.9s;--delay:-1.9s" data-top></span><span style="--x:85%;--c:#00f0ff;--from:145deg;--to:205deg;--d:3.3s;--delay:-1.2s" data-top></span></div>
     <header><span class="brand">GΞIST <i>LYRICS</i></span><div class="header-actions"><span id="status" class="status">CONNECTING</span><button id="settings-toggle" class="display-button" aria-label="Display settings" aria-expanded="false" aria-controls="settings">Display <span aria-hidden="true">＋</span></button></div></header>
     <section id="lyrics" class="lyrics"><p class="notice">Waiting for a track in Rekordbox.</p></section>
     <footer><div class="track-info"><span class="eyebrow">CURRENT SONG</span><span id="track" class="track">Awaiting Rekordbox…</span></div></footer>
@@ -9,8 +10,8 @@
   <aside id="settings" class="settings" aria-label="Display settings" hidden>
     <div class="panel-heading"><div><span class="eyebrow">GΞIST / DISPLAY</span><h1>Display settings</h1></div><button id="settings-close" class="icon-button" aria-label="Close settings">×</button></div>
     <label class="setting-label" for="density-choice">LYRICS ON SCREEN</label>
-    <select id="density-choice" aria-label="Lyrics on screen"><option value="full">Surrounding lines</option><option value="two">Current and next line</option><option value="word">1 word</option></select>
-    <details class="settings-section"><summary>Colors and party effects</summary>
+    <select id="density-choice" aria-label="Lyrics on screen"><option value="full">Surrounding lines</option><option value="two">Current and next line</option><option value="word">1 word (recording timings)</option><option value="word-estimate">1 word (estimated)</option></select>
+    <details name="settings-section" class="settings-section"><summary>Colors</summary>
     <p class="setting-label">COLOR</p>
     <div class="theme-options" role="group" aria-label="Display style">
       <button class="theme-option" data-choice="geist" aria-pressed="true"><span class="swatch swatch-geist">Aa</span><span><strong>GΞIST</strong><small>Clean &amp; electric</small></span></button>
@@ -24,28 +25,65 @@
       <button class="theme-option" data-choice="rave" aria-pressed="false"><span class="swatch swatch-rave">Aa</span><span><strong>Rave</strong><small>Vivid moving beams</small></span></button>
       <button class="theme-option" data-choice="impact" aria-pressed="false"><span class="swatch swatch-impact">Aa</span><span><strong>Impact</strong><small>Maximum contrast</small></span></button>
     </div>
-    <label class="setting-label" for="effects-choice">PARTY EFFECT</label>
-    <select id="effects-choice" aria-label="Party effect"><option value="off">Off</option><option value="pulse">Pulse — breathing emphasis</option><option value="flash">Color flash — slow color changes</option><option value="strobe">Strobe — intense flashing lights (estimated beat)</option></select>
-    <p id="strobe-note" class="sync-hint" hidden>Intense flashing. Beat alignment is estimated and may be off.</p>
     </details>
-    <details class="settings-section"><summary>Typeface and size</summary>
+    <details name="settings-section" class="settings-section"><summary>Party effects and strobe</summary>
+    <label class="setting-label" for="trance-choice">HYPNOTIC BACKGROUND</label>
+    <select id="trance-choice" aria-label="Hypnotic background"><option value="off">Off</option><option value="liquid">Liquid — flowing color blobs</option><option value="spiral">Spiral — turning vortex</option><option value="tunnel">Tunnel — rings drifting outward</option><option value="aurora">Aurora — drifting light curtains</option><option value="kaleido">Kaleidoscope — mirrored turning petals</option><option value="plasma">Plasma — rippling electric color</option><option value="lava">Lava — rising molten blobs</option><option value="ripple">Ripple — interfering water rings</option><option value="moire">Moiré — shimmering line interference</option></select>
+    <div id="trance-settings" hidden>
+    <label class="setting-label" for="trance-speed">HYPNOTIC SPEED <output id="trance-speed-value">100%</output></label>
+    <input id="trance-speed" type="range" min="25" max="300" step="5" value="100" aria-label="Hypnotic speed">
+    <button id="trance-speed-reset" class="sync-reset" type="button">Reset hypnotic speed</button>
+    </div>
+    <label class="setting-label" for="effects-choice">PARTY EFFECT</label>
+    <select id="effects-choice" aria-label="Party effect"><option value="off">Off</option><option value="pulse">Pulse — breathing emphasis</option><option value="flash">Color flash — slow color changes</option><option value="strobe">Strobe — intense flashing lights on the beat</option></select>
+    <div id="strobe-settings" hidden>
+    <p id="strobe-note" class="sync-hint">Intense flashing.</p>
+    <label class="setting-label" for="strobe-division">STROBE TIMING</label>
+    <select id="strobe-division" aria-label="Strobe timing"><option value="dynamic">Dynamic — builds, blackouts and drop hits</option><option value="0.125">Every 2 bars (1/8)</option><option value="0.25">Every bar (1/4)</option><option value="0.5">Half time (1/2)</option><option value="1">Every beat</option><option value="2">Double time (2x)</option><option value="4">Quadruple time (4x)</option></select>
+    <label class="setting-label" for="strobe-color">STROBE COLOR</label>
+    <select id="strobe-color" aria-label="Strobe color"><option value="white">White</option><option value="theme">Theme accent</option><option value="rainbow">Rainbow — next color each flash</option><option value="rgb">RGB — red, green, blue</option><option value="neon">Neon — pink, cyan, lime, violet</option><option value="random">Random — any bright color</option></select>
+    <label class="setting-label" for="strobe-intensity">STROBE INTENSITY <output id="strobe-intensity-value">90%</output></label>
+    <input id="strobe-intensity" type="range" min="15" max="100" step="5" value="90" aria-label="Strobe intensity">
+    <button id="strobe-intensity-reset" class="sync-reset" type="button">Reset intensity</button>
+    <label class="setting-label" for="strobe-length">FLASH LENGTH <output id="strobe-length-value">20%</output></label>
+    <input id="strobe-length" type="range" min="2" max="60" step="1" value="20" aria-label="Flash length">
+    <p class="sync-hint">Share of each beat interval that the flash stays on.</p>
+    <button id="strobe-length-reset" class="sync-reset" type="button">Reset flash length</button>
+    <label class="setting-label" for="strobe-offset">STROBE SYNC <output id="strobe-offset-value">0 ms</output></label>
+    <input id="strobe-offset" type="range" min="-300" max="300" step="5" value="0" aria-label="Strobe sync offset">
+    <p class="sync-hint">Negative flashes earlier; positive flashes later.</p>
+    <button id="strobe-offset-reset" class="sync-reset" type="button">Reset strobe sync</button>
+    </div>
+    </details>
+    <details name="settings-section" class="settings-section"><summary>Typeface and size</summary>
     <label class="setting-label" for="font-choice">TYPEFACE</label>
-    <select id="font-choice" aria-label="Lyric typeface"><option value="sans">Grotesk — clean sans</option><option value="serif">Literary — serif</option><option value="condensed">Condensed — bold</option><option value="mono">Mono — monospaced</option><option value="rounded">Rounded — soft sans</option><option value="geometric">Geometric — modern</option><option value="classic">Classic — elegant serif</option><option value="slab">Slab — strong serif</option><option value="display">Display — heavy and compact</option><option value="handwritten">Handwritten — informal</option><option value="stencil">Stencil — cut-out lettering</option><option value="chalk">Chalk — rough and playful</option><option value="marker">Marker — hand-drawn</option><option value="script">Script — flowing cursive</option><option value="retro">Retro — chunky serif</option><option value="typewriter">Typewriter — vintage mono</option></select>
+    <select id="font-choice" aria-label="Lyric typeface"><option value="sans">Grotesk — clean sans</option><option value="serif">Literary — serif</option><option value="condensed">Condensed — bold</option><option value="mono">Mono — monospaced</option><option value="rounded">Rounded — soft sans</option><option value="geometric">Geometric — modern</option><option value="classic">Classic — elegant serif</option><option value="slab">Slab — strong serif</option><option value="display">Display — heavy and compact</option><option value="handwritten">Handwritten — informal</option><option value="stencil">Stencil — cut-out lettering</option><option value="chalk">Chalk — rough and playful</option><option value="marker">Marker — hand-drawn</option><option value="script">Script — flowing cursive</option><option value="retro">Retro — chunky serif</option><option value="typewriter">Typewriter — vintage mono</option><option value="orbitron">Orbitron — futuristic</option><option value="audiowide">Audiowide — techno</option><option value="michroma">Michroma — wide sci-fi</option><option value="terminal">Terminal — tech mono</option><option value="lcd">LCD — pixel display</option><option value="arcade">Arcade — 8-bit</option><option value="tektur">Tektur — angular tech</option><option value="oxanium">Oxanium — cyber</option><option value="aldrich">Aldrich — clean techno</option><option value="bruno">Bruno Ace — racing</option><option value="zendots">Zen Dots — rounded future</option><option value="wallpoet">Wallpoet — industrial stencil</option><option value="majormono">Major Mono — sci-fi mono</option><option value="silkscreen">Silkscreen — tiny pixel</option><option value="monoton">Monoton — neon tubes</option><option value="glitch">Glitch — distorted</option></select>
     <label class="setting-label" for="size-choice">LYRIC SIZE <output id="size-value">100%</output></label>
     <input id="size-choice" type="range" min="60" max="300" step="5" value="100" aria-label="Lyric size">
     <button id="size-reset" class="sync-reset" type="button">Reset lyric size</button>
     <label class="setting-label" for="case-choice">LETTER CASE</label>
     <select id="case-choice" aria-label="Lyric letter case"><option value="original">Original</option><option value="uppercase">UPPERCASE</option></select>
     </details>
-    <details class="settings-section"><summary>Lyric timing</summary>
+    <details name="settings-section" class="settings-section"><summary>Lyric timing</summary>
     <label class="setting-label" for="sync-offset">LYRIC SYNC <output id="sync-value">0.00 s</output></label>
     <input id="sync-offset" type="range" min="-1" max="1" step="0.01" value="0" aria-label="Lyric sync offset">
     <p class="sync-hint">Negative shows lyrics earlier; positive shows them later.</p>
     <button id="sync-reset" class="sync-reset" type="button">Reset timing</button>
     </details>
-    <details id="line-settings" class="settings-section"><summary>Line lyrics</summary>
+    <details name="settings-section" id="line-settings" class="settings-section"><summary>Line lyrics</summary>
     <label class="setting-label" for="motion-choice">LYRIC MOTION</label>
     <select id="motion-choice" aria-label="Lyric animation"><option value="instant">None — instant change</option><option value="glide">Glide — smooth scroll</option><option value="float">Float — gentle, slower scroll</option><option value="fade">Fade — dissolve between lines</option></select>
+    </details>
+    <details name="settings-section" id="word-settings" class="settings-section" hidden><summary>Word lyrics</summary>
+    <label class="setting-label" for="preview-choice">READ-AHEAD PREVIEW</label>
+    <select id="preview-choice" aria-label="Read-ahead preview"><option value="off">Off — word only</option><option value="next-words">Next words — under the word</option><option value="rest-of-line">Rest of line — under the word</option><option value="full-line">Whole line, current word lit — under the word</option><option value="next-line">Next line — bottom of screen</option><option value="strip-horizontal">Lyric strip — horizontal, word centered</option><option value="strip-vertical">Lyric strip — vertical, word centered</option></select>
+    <div id="strip-settings" hidden>
+    <label class="setting-label" for="strip-count">STRIP WORDS PER SIDE <output id="strip-count-value">6</output></label>
+    <input id="strip-count" type="range" min="1" max="20" step="1" value="6" aria-label="Strip words per side">
+    <button id="strip-count-reset" class="sync-reset" type="button">Reset strip words</button>
+    <label class="setting-label" for="strip-underline">CURRENT WORD UNDERLINE</label>
+    <select id="strip-underline" aria-label="Current word underline"><option value="on">On</option><option value="off">Off</option></select>
+    </div>
     </details>
     <button id="fullscreen" class="fullscreen">Enter fullscreen <span>F</span></button>
     <p class="hint">Your selection is saved on this browser.</p>

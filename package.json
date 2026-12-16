@@ -6,6 +6,10 @@
   "scripts": {
     "start": "node server.mjs",
     "demo": "GEIST_DEMO=1 node server.mjs",
-    "bridge": "bridge/run-bridge.sh | node state-ingest.mjs"
+    "bridge": "bridge/run-bridge.sh | node state-ingest.mjs",
+    "setup-align": "align/setup.sh"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
   }
 }

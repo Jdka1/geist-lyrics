@@ -20,7 +20,7 @@ No Spotify API is used. It has not been established that Spotify's playback API 
 
 ## Run
 
-Requires macOS, Node.js 20 or later, Xcode command-line tools, and network access for LRCLIB. No `npm install` is needed.
+Requires macOS, Node.js 20 or later, Xcode command-line tools, and network access for LRCLIB. Run `npm install` before starting Geist.
 
 ```sh
 cd geist-lyrics
@@ -40,6 +40,42 @@ open http://127.0.0.1:8787
 ```
 
 Use that browser window on the projector, then press `f`. Select **Display** to change colors and typefaces. For a simulated visual test without Rekordbox, use `npm run demo` instead of `npm start` and do not run the bridge.
+
+## Recording timings for 1 word mode
+
+**1 word (recording timings)** displays each word from its onset until the next word begins. The first word remains visible before its onset, and the last word stays visible after it is sung. It never silently falls back to estimates. Geist identifies the exact recording on the deck from Rekordbox's analysis files (`USBANLZ/*/ANLZ0000.2EX` names the file path or streaming track ID) and uses, in order:
+
+1. **Reviewed timings** from `config/word-timings/` (below).
+2. **Timings measured from the local audio file.** When the deck's recording is a local file, the server runs `align/word_align.py` in the background (one job at a time, `nice 15`): Demucs separates the vocal stem and the MMS forced aligner places each published lyric line's words on it. Each word is re-aligned after scrambling the published line times; only words that land on the same frames are treated as measured. The rest are interpolated between measured neighbours and marked estimated, and an alignment with under 30% measured words is rejected (for example, LRCLIB lyrics that are not what this version sings). Times include the file's encoder delay, because Rekordbox's clock counts it. Results are cached in `config/word-timings/aligned/`. Alignment typically takes about 30–40 s on an M2 Pro, so a track loaded a minute before it plays is ready in time. Install the optional aligner once with `npm run setup-align` (about 600 MB of packages and 1.3 GB of models in `build/` and `~/.cache/torch`); set `GEIST_ALIGN=off` to disable it.
+3. **LRCLIB word timings**, including alternate records with matching duration. If Rekordbox's vocal detection shows the whole timeline is offset from this recording, Geist shifts it.
+
+Streamed tracks (Spotify, TIDAL, Beatport, SoundCloud) cannot be aligned: Rekordbox does not expose their audio and Geist does not capture or decrypt it. For them, only published word timings count as recording timings.
+
+**1 word (estimated)** uses Rekordbox's vocal detection (the `PVDI` tag, a 0–4 vocal level every 46 ms computed from the exact recording, streams included) when the track is identified unambiguously. Line starts are moved to vocal onsets, and words are spread over the frames where vocals are present instead of over the whole gap to the next line. Without that data, it divides each line evenly until the next line.
+
+Evaluation on 32 local tracks that also have LRCLIB word timings (December 2026): 2 alignments were rejected because LRCLIB's lyrics were not what the recording sings. In the other 30, a median of 80% of words (55–97%) were measured. Compared with those measured word starts, evenly divided estimates had a median error of 340 ms, vocal-guided estimates 272 ms, and LRCLIB word timings 225 ms (190 ms after offset correction). Spectrogram checks on several tracks put measured words on vocal onsets where LRCLIB timings were offset by up to about 1 s. The reference is the aligner itself, not hand-annotated ground truth, so these figures compare methods rather than prove absolute accuracy. Errors remain likely with held notes, ad-libs, overlapping voices, and lyrics that differ from the recording.
+
+To add reviewed timings by hand:
+
+1. Start with the same audio file you load into Rekordbox. Use the lyrics as sung, including repeats and any lead ad-libs you want to show. An aligner can produce a draft from the audio and lyrics. For example, [turbo-lyrics](https://github.com/LoggeL/turbo-lyrics) accepts a reference LRC and a vocal stem with the original recording's time origin: `turbo-lyrics vocals.wav --reference song.lrc -o song.json`.
+2. Review the draft against the original audio. Correct early and late starts and ends, fill in omitted words, and resolve overlapping voices into the single lyric stream you want to show. Keep the JSON in WhisperX format, with `segments[].words[]` entries containing `word`, `start`, and `end`. Times are seconds from the start of the file. For example:
+
+   ```json
+   {"segments":[{"text":"Look up","words":[
+     {"word":"Look","start":2.480,"end":2.680},
+     {"word":"up","start":2.760,"end":3.120}
+   ]}]}
+   ```
+
+3. Put the reviewed JSON in `config/word-timings/`. In that directory, create `tracks.json` with an entry for each recording. Use the exact title and artist shown in Rekordbox and the track's original duration in milliseconds.
+
+   ```json
+   [{"artist":"Example Artist","title":"Example Track","durationMs":198400,"file":"song.json"}]
+   ```
+
+4. Refresh the display and select **1 word (recording timings)**. Geist accepts a single match within 300 ms of the reported duration. If versions have the same title, artist and nearly the same length, give them distinct titles in Rekordbox so Geist can distinguish them.
+
+Reviewed timestamps resolve where words occur in the recording. Live display timing still depends on the Rekordbox Accessibility readings, interpolation, and screen and audio latency. The bridge reads elapsed time in tenths of a second and polls about four times per second. The display intersects successive readings into a deck clock: in recorded live sessions it was within about 20 ms (median) of the best fit to Rekordbox's readings, where extrapolating the latest reading lagged by about 90 ms. After a cue or jump, the display shows the old position until the next reading, about 0.3 s. This does not measure the latency between Rekordbox's clock and the speakers. Check sync on the screen and speakers you'll use for the set, especially after cues, loops and deck changes.
 
 ## Bridge contract
 

@@ -2,6 +2,10 @@ import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
+import { parseDocument } from 'yaml';
+import { beatGrid, findRecording } from './beatgrid.mjs';
+import { alignedTimeline, alignment, recordingKind, resolveLocalAudio } from './alignment.mjs';
+import { vocalGuidedWords, vocalShift } from './vocal-timing.mjs';
 
 const port = Number(process.env.PORT || 8787);
 const root = join(process.cwd(), 'public');
@@ -26,20 +30,203 @@ function sendJson(res, code, value) {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(value));
 }
-async function lyrics(artist, title) {
-  const key = `${artist}\u0000${title}`.toLowerCase();
+const wordTimingDirectory = join(process.cwd(), 'config', 'word-timings');
+
+async function localWordTimings(artist, title, durationMs) {
+  if (!(durationMs > 0 && Number.isFinite(durationMs))) return null;
+  try {
+    const manifest = JSON.parse(await readFile(join(wordTimingDirectory, 'tracks.json'), 'utf8'));
+    const normalizeName = value => value?.normalize('NFC').trim().toLowerCase();
+    const matches = manifest.filter(track =>
+      normalizeName(track.artist) === normalizeName(artist) &&
+      normalizeName(track.title) === normalizeName(title) &&
+      Math.abs(track.durationMs - durationMs) <= 300
+    );
+    if (matches.length !== 1) return null;
+    const { file } = matches[0];
+    if (typeof file !== 'string' || !/^[^/\\]+\.json$/.test(file)) throw new Error('Invalid timing filename');
+
+    const { segments } = JSON.parse(await readFile(join(wordTimingDirectory, file), 'utf8'));
+    const lines = [];
+    const words = [];
+    for (const segment of segments) {
+      const lineWords = [];
+      for (const token of segment.words) {
+        const text = token.word.trim();
+        if (!/[\p{L}\p{N}]/u.test(text)) continue;
+        if (!Number.isFinite(token.start) || !Number.isFinite(token.end) ||
+            token.start < 0 || token.end <= token.start ||
+            token.end * 1000 > durationMs + 300 ||
+            token.start * 1000 < (words.at(-1)?.at ?? 0)) {
+          throw new Error('Invalid or missing word timestamps');
+        }
+        const word = { text, at: token.start * 1000, end: token.end * 1000 };
+        words.push(word);
+        lineWords.push(word);
+      }
+      if (lineWords.length) lines.push({
+        at: lineWords[0].at,
+        text: segment.text?.trim() || lineWords.map(word => word.text).join(' ')
+      });
+    }
+    if (!words.length) throw new Error('No timed words');
+    return { timedLines: lines, timedWords: words, source: 'local' };
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn('Could not load local word timings:', error.message);
+    return null;
+  }
+}
+
+function parseWordTimings(item, durationMs) {
+  if (!item.hasWordSync || !item.lyricsfile || !Number.isFinite(durationMs) || durationMs <= 0 ||
+      !Number.isFinite(item.duration) || Math.abs(item.duration * 1000 - durationMs) > 2000 ||
+      item.lyricsfile.length > 1024 * 1024) return null;
+  try {
+    const doc = parseDocument(item.lyricsfile, { uniqueKeys: true });
+    if (doc.errors.length) return null;
+    const data = doc.toJS({ maxAliasCount: 0 });
+    if (String(data.version) !== '1.0' || !Array.isArray(data.lines)) return null;
+    const lines = [], words = [];
+    for (const line of data.lines) {
+      if (!Number.isFinite(line.start_ms) || line.start_ms < 0 || typeof line.text !== 'string') return null;
+      if (!Array.isArray(line.words) || !line.words.length) return null;
+      lines.push({ at: line.start_ms, text: line.text });
+      for (const token of line.words) {
+        if (typeof token.text !== 'string' || !Number.isFinite(token.start_ms) ||
+            token.start_ms < 0 || token.start_ms > durationMs + 2000) return null;
+        if (token.text.trim()) words.push({ text: token.text.trim(), at: token.start_ms });
+      }
+    }
+    if (!words.length) return null;
+    lines.sort((a, b) => a.at - b.at);
+    words.sort((a, b) => a.at - b.at);
+    return { timedLines: lines, timedWords: words };
+  } catch (error) {
+    console.warn('Could not parse LRCLIB word timings:', error.message);
+    return null;
+  }
+}
+
+async function publishedLyrics(artist, title, durationMs) {
+  const local = await localWordTimings(artist, title, durationMs);
+  if (local) return local;
+  const key = `${artist}\u0000${title}\u0000${Math.round(durationMs / 1000)}`.toLowerCase();
   if (cache.has(key)) return cache.get(key);
   const url = new URL('https://lrclib.net/api/get');
   url.searchParams.set('artist_name', artist);
   url.searchParams.set('track_name', title);
-  const response = await fetch(url, { headers: { 'User-Agent': 'GEIST-Lyrics/0.1 (local DJ display)' } });
+  if (durationMs > 0 && Number.isFinite(durationMs)) url.searchParams.set('duration', String(Math.round(durationMs / 1000)));
+  let response = await fetch(url, { headers: { 'User-Agent': 'GEIST-Lyrics/0.1 (local DJ display)' } });
+  if (response.status === 404 && url.searchParams.has('duration')) {
+    url.searchParams.delete('duration');
+    response = await fetch(url, { headers: { 'User-Agent': 'GEIST-Lyrics/0.1 (local DJ display)' } });
+  }
   if (!response.ok) throw new Error(`LRCLIB returned ${response.status}`);
   const item = await response.json();
-  const result = { syncedLyrics: item.syncedLyrics || null, plainLyrics: item.plainLyrics || null, source: 'LRCLIB' };
+  let timed = parseWordTimings(item, durationMs);
+  if (!timed && durationMs > 0 && Number.isFinite(durationMs)) {
+    try {
+      // Field search returns at most 20 records and can miss word-timed ones
+      // that free-text search finds (e.g. Treat You Better), so merge both.
+      const fielded = new URL('https://lrclib.net/api/search');
+      fielded.searchParams.set('artist_name', artist);
+      fielded.searchParams.set('track_name', title);
+      const freeText = new URL('https://lrclib.net/api/search');
+      freeText.searchParams.set('q', `${title} ${artist}`);
+      const responses = await Promise.all([fielded, freeText].map(search => fetch(search, { headers: { 'User-Agent': 'GEIST-Lyrics/0.1 (local DJ display)' } }).catch(() => null)));
+      const lists = await Promise.all(responses.map(response => (response?.ok ? response.json().catch(() => []) : [])));
+      const byId = new Map(lists.flat().filter(record => record && Number.isFinite(record.id)).map(record => [record.id, record]));
+      if (byId.size) {
+        const records = [...byId.values()];
+        const normalized = value => value?.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}\s]+/gu, ' ').trim();
+        const artistWords = value => normalized(value)?.split(' ').filter(Boolean).sort().join(' ');
+        const matches = records.filter(record => record.hasWordSync &&
+          normalized(record.trackName) === normalized(item.trackName) &&
+          artistWords(record.artistName) === artistWords(item.artistName) &&
+          Number.isFinite(record.duration) && Math.abs(record.duration * 1000 - durationMs) <= 2000);
+        matches.sort((a, b) => Math.abs(a.duration * 1000 - durationMs) - Math.abs(b.duration * 1000 - durationMs));
+        for (const match of matches) {
+          timed = parseWordTimings(match, durationMs);
+          if (timed) break;
+        }
+      }
+    } catch (error) {
+      console.warn('Could not search for word timings:', error.message);
+    }
+  }
+  const result = { syncedLyrics: item.syncedLyrics || null, plainLyrics: item.plainLyrics || null, source: 'LRCLIB', ...timed };
   cache.set(key, result);
   return result;
 }
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+function lrcLines(raw) {
+  return (raw || '').split(/\r?\n/).flatMap(line => {
+    const text = line.replace(/(?:\[\d{1,2}:\d{2}(?:\.\d{1,3})?\])+/g, '').trim();
+    return [...line.matchAll(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g)].map(m => ({ at: (+m[1] * 60 + +m[2]) * 1000 + +(m[3] || 0).padEnd(3, '0'), text }));
+  }).filter(line => line.text).sort((a, b) => a.at - b.at);
+}
+function displayWords(text) {
+  let depth = 0, kept = '';
+  for (const character of text) {
+    if (character === '(') depth++;
+    else if (character === ')' && depth) depth--;
+    else if (!depth) kept += character;
+  }
+  return kept.split(/\s+/).map(word => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean);
+}
+
+// Adds timings tied to the exact recording Rekordbox analysed:
+//  - local file: forced alignment of the lyric lines to its audio (background job);
+//  - any analysed track: Rekordbox's vocal detection, used to correct a constant
+//    offset in published timings and to guide estimated word placement.
+async function lyrics(artist, title, durationMs, bpm) {
+  const published = await publishedLyrics(artist, title, durationMs);
+  if (published.source === 'local') return { ...published, wordSource: 'local' };
+  const result = { ...published, wordSource: published.timedWords ? 'lrclib' : null };
+  const lines = published.timedLines?.filter(line => line.text.trim()) || lrcLines(published.syncedLyrics);
+  if (!lines.length || !(durationMs > 0)) return result;
+  const found = await findRecording(title, durationMs, bpm).catch(() => null);
+  const kind = found && !found.ambiguous ? recordingKind(found.recording) : 'unknown';
+  result.recording = { kind, ambiguous: Boolean(found?.ambiguous), vocalActivity: Boolean(found?.vocal && !found.ambiguous) };
+  if (found?.vocal && !found.ambiguous) {
+    const guided = vocalGuidedWords(lines, found.vocal, { splitWords: displayWords });
+    result.timedLines ??= lines;
+    result.guidedWords = guided.words;
+    if (result.timedWords) {
+      const shift = vocalShift(lines.map(line => line.at), found.vocal);
+      if (shift) {
+        result.timedLines = result.timedLines.map(line => ({ ...line, at: line.at + shift }));
+        result.timedWords = result.timedWords.map(word => ({ ...word, at: word.at + shift }));
+        result.wordSource = 'lrclib+vocal-offset';
+        result.offsetMs = shift;
+      }
+    }
+  }
+  if (kind !== 'file') {
+    result.alignment = { state: 'unavailable', reason: kind === 'stream' ? 'streamed track: Rekordbox does not expose its audio' : 'the exact recording could not be identified' };
+    return result;
+  }
+  const audio = await resolveLocalAudio(found.recording, found.durationMs);
+  if (!audio) {
+    result.alignment = { state: 'unavailable', reason: 'the local audio file was not found' };
+    return result;
+  }
+  const job = await alignment(audio, lines, `${artist} — ${title}`);
+  result.alignment = { state: job.state, reason: job.reason };
+  if (job.state === 'done') {
+    const timeline = alignedTimeline(job.record);
+    if (timeline) {
+      Object.assign(result, { timedLines: timeline.timedLines, timedWords: timeline.timedWords, wordSource: 'aligned' });
+      result.alignment.verified = timeline.verified;
+      delete result.offsetMs;
+      // Placement guided by the aligned lines is better than by published ones.
+      if (found.vocal) result.guidedWords = vocalGuidedWords(timeline.timedLines, found.vocal, { splitWords: displayWords }).words;
+    } else {
+      result.alignment = { state: 'rejected', reason: 'too few words could be verified against the recording', verified: job.record.verified };
+    }
+  }
+  return result;
+}
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   if (req.method === 'GET' && url.pathname === '/events') {
@@ -51,7 +238,12 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/lyrics') {
     const artist = url.searchParams.get('artist'), title = url.searchParams.get('title');
     if (!artist || !title) return sendJson(res, 400, { error: 'artist and title are required' });
-    try { return sendJson(res, 200, await lyrics(artist, title)); } catch (error) { return sendJson(res, 502, { error: error.message }); }
+    try { return sendJson(res, 200, await lyrics(artist, title, Number(url.searchParams.get('durationMs')), Number(url.searchParams.get('bpm')) || 0)); } catch (error) { return sendJson(res, 502, { error: error.message }); }
+  }
+  if (req.method === 'GET' && url.pathname === '/api/beatgrid') {
+    const title = url.searchParams.get('title'), durationMs = Number(url.searchParams.get('durationMs')), bpm = Number(url.searchParams.get('bpm'));
+    if (!title || !(durationMs > 0)) return sendJson(res, 400, { error: 'title and durationMs are required' });
+    try { return sendJson(res, 200, (await beatGrid(title, durationMs, bpm)) || { beats: [] }); } catch (error) { return sendJson(res, 500, { error: error.message }); }
   }
   if (req.method === 'POST' && url.pathname === '/api/state') {
     let text = ''; for await (const chunk of req) text += chunk;
