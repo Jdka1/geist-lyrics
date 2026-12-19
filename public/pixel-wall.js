@@ -205,7 +205,10 @@
   // with its size and brightness shaped by the analysed waveform when available.
   const CHUNK = 5, BLOCK = CHUNK + 1;
   const ORIGIN = .6;
-  const burstColors = [[0, 230, 255], [255, 190, 60], [110, 255, 150], [255, 42, 70], [180, 92, 255]];
+  const burstColors = [
+    [0, 230, 255], [255, 190, 60], [110, 255, 150], [255, 42, 70],
+    [180, 92, 255], [255, 30, 160], [72, 115, 255], [255, 104, 24],
+  ];
   const TAU = Math.PI * 2;
   const between = (a, b) => a + Math.random() * (b - a);
   const reach = () => Math.hypot(ccols, crows) / 2; // centre to corner, in chunks
@@ -229,6 +232,14 @@
     if (!(v > 0) || xi < 0 || yi < 0 || xi >= ccols || yi >= crows) return;
     const o = (yi * ccols + xi) * 3;
     embers[o] = Math.max(embers[o], c[0] * v); embers[o + 1] = Math.max(embers[o + 1], c[1] * v); embers[o + 2] = Math.max(embers[o + 2], c[2] * v);
+    emberUntil = lastNow + 2000;
+  }
+  // Keep the strongest blob's complete colour when bursts overlap, so bright
+  // complementary colours stay saturated instead of mixing into white.
+  function paintBlob(x, y, c, v) {
+    const o = (y * ccols + x) * 3;
+    if (Math.max(c[0], c[1], c[2]) * v <= Math.max(embers[o], embers[o + 1], embers[o + 2])) return;
+    embers[o] = c[0] * v; embers[o + 1] = c[1] * v; embers[o + 2] = c[2] * v;
     emberUntil = lastNow + 2000;
   }
   // A random outline for one burst: lumpy (a few random harmonics that drift as it grows), stretched, tilted,
@@ -268,13 +279,18 @@
     const power = Math.min(1, .25 + .45 * loud + .35 * kick + (beat === 1 ? .12 : 0));
     const [x, y] = middle(ORIGIN);
     const period = 60000 / bpm;
-    const accent = burstColors[rand(burstColors.length)];
-    const colors = [tint(accent, .3), accent, palette[rand(palette.length)]];
+    const colorIndex = rand(burstColors.length);
+    const accent = burstColors[colorIndex];
+    const outer = burstColors[(colorIndex + 1 + rand(burstColors.length - 1)) % burstColors.length];
+    const colors = [tint(accent, between(.08, .27)), accent, outer];
+    const bare = body.dataset.break === 'on';
+    const shape = outline(between(.12, .3), between(.5, 1.5));
+    shape.stretch = between(.55, 1.75);
     waves.push({
       x, y, stops: colors, start: lastNow,
-      dur: period * (body.dataset.break === 'on' ? 1.15 : .85),
-      R: reach() * between(.35, .85) * (.65 + .35 * power),
-      power, shape: outline(.18, .8),
+      dur: period * (bare ? between(1.8, 2.5) : between(1.25, 1.7)),
+      R: reach() * between(.65, 1.3) * (.65 + .35 * power),
+      power, shape, gradient: between(.7, 1.6),
     });
   }
   // ---- The drop itself ----
@@ -427,14 +443,14 @@
     waves = waves.filter(w => {
       const p = Math.max(0, (now - w.start) / w.dur);
       if (p >= 1) return false;
-      const fade = Math.min(1, p * 14) * (1 - p) ** 1.2;
-      const radius = w.R * (.08 + .92 * blast(p));
+      const fade = Math.min(1, p * 20) * (1 - Math.max(0, (p - .2) / .8)) ** .85;
+      const radius = w.R * (.08 + .92 * blast(Math.min(1, p / .65)));
       for (let y = 0; y < crows; y++) for (let x = 0; x < ccols; x++) {
         const d = Math.max(0, shapeDist(w.shape, x, y, w.x, w.y, p));
         if (d >= radius) continue;
         const edge = Math.min(1, (radius - d) / 1.5);
-        gradientAt(w.stops, d / radius, pulseRGB);
-        glow(x, y, pulseRGB, 1.3 * w.power * fade * edge);
+        gradientAt(w.stops, (d / radius) ** w.gradient, pulseRGB);
+        paintBlob(x, y, pulseRGB, 1.75 * w.power * fade * edge);
       }
       return true;
     });
