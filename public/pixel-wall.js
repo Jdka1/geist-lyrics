@@ -35,7 +35,7 @@
   let dpr = 1, W = 0, H = 0, cols = 0, rows = 0, tcols = 0, trows = 0, image, noise, gapPattern;
   let mainMask, nextMask, halo, textKey = '', tileLevel, tileColor;
   let radius = new Float32Array(0), angle = new Float32Array(0);
-  let embers = new Float32Array(0), particles = [], emberUntil = 0, breakBeats = 0, ccols = 0, crows = 0;
+  let embers = new Float32Array(0), particles = [], emberUntil = 0, ccols = 0, crows = 0;
   let tiles = new Map(), sparks = [], lastKey = null, lastNow = 0, drawn = false, message = '', accent = [255, 255, 255], accentAt = 0;
 
   function resize() {
@@ -201,9 +201,9 @@
     else burst(.65, base, now, 1 + rand(2));
   }
   // ---- Regular drop pulses ----
-  // Flowing, concentric and spiral waves on the chunky LED grid. Each audible beat gets a pulse,
+  // Filled, organic color blobs on the chunky LED grid. Each audible beat gets a burst,
   // with its size and brightness shaped by the analysed waveform when available.
-  const CHUNK = 5, BLOCK = CHUNK + 1, ANIMATIONS = ['flow', 'ripple', 'spiral'], SWITCH_BEATS = 8;
+  const CHUNK = 5, BLOCK = CHUNK + 1;
   const ORIGIN = .6;
   const burstColors = [[0, 230, 255], [255, 190, 60], [110, 255, 150], [255, 42, 70], [180, 92, 255]];
   const TAU = Math.PI * 2;
@@ -212,7 +212,7 @@
   // Explosive growth: very fast at first, then slowing sharply as it gets bigger (about 40% of the size in the first 10% of the time).
   const blast = p => (1 - Math.exp(-5 * p)) / (1 - Math.exp(-5));
   const hash = (x, y, seed) => { const n = Math.sin(x * 127.1 + y * 311.7 + seed) * 43758.5453; return n - Math.floor(n); }; // stable 0..1 per chunk
-  let waves = [], breakAnim = null;
+  let waves = [];
   const pulseRGB = [0, 0, 0];
   function middle(spread) { return [ccols * (.5 + (Math.random() - .5) * spread), crows * (.5 + (Math.random() - .5) * spread)]; }
   function deposit(x, y, c, v) {
@@ -260,11 +260,6 @@
     for (let c = 0; c < 3; c++) out[c] = a[c] + (b[c] - a[c]) * k;
   }
   function breakBeat(beat, bpm, energy, index) {
-    if (breakBeats % SWITCH_BEATS === 0) {
-      const others = ANIMATIONS.filter(a => a !== breakAnim);
-      breakAnim = others[rand(others.length)];
-    }
-    breakBeats++;
     const known = Number.isFinite(energy?.kick?.[index]) && Number.isFinite(energy?.low?.[index])
       && Number.isFinite(energy?.mid?.[index]) && Number.isFinite(energy?.high?.[index]);
     const loud = known ? (energy.low[index] + energy.mid[index] + energy.high[index]) / 3 : .7;
@@ -273,20 +268,19 @@
     const power = Math.min(1, .25 + .45 * loud + .35 * kick + (beat === 1 ? .12 : 0));
     const [x, y] = middle(ORIGIN);
     const period = 60000 / bpm;
-    const colors = paletteRun();
-    colors[1] = burstColors[rand(burstColors.length)];
+    const accent = burstColors[rand(burstColors.length)];
+    const colors = [tint(accent, .3), accent, palette[rand(palette.length)]];
     waves.push({
-      kind: breakAnim, x, y, stops: colors, start: lastNow,
+      x, y, stops: colors, start: lastNow,
       dur: period * (body.dataset.break === 'on' ? 1.15 : .85),
-      R: reach() * between(.7, 1.05) * (.65 + .35 * power),
-      power, shape: outline(.08, .45), phase: Math.random() * TAU,
-      direction: Math.random() < .5 ? -1 : 1,
+      R: reach() * between(.35, .85) * (.65 + .35 * power),
+      power, shape: outline(.18, .8),
     });
   }
   // ---- The drop itself ----
   // Full-strength impact on the first beat. Hypno (vortex) is the main animation,
   // alternating with Tunnel and Shatter; the two secondary impacts take turns.
-  const IMPACT_BEATS = 6, IMPACT_FADE = 2, SOLO_BEATS = 4, ARMS = 3;
+  const IMPACT_BEATS = 3, IMPACT_FADE = 1, ARMS = 3;
   const PEAK = 1.5; // the opening flood; higher would bleach the colours towards white on the pixel wall
   const IMPACTS = ['tunnel', 'shatter'];
   const tint = (c, k) => c.map(v => v + (255 - v) * k); // pale tint of a colour, for the eye, cracks and shockwave
@@ -302,6 +296,8 @@
     return lastImpact;
   }
   function dropImpact(bpm) {
+    waves = [];
+    embers.fill(0);
     const [x, y] = middle(.4), colors = paletteRun(), kind = nextImpact(); // never the exact centre, but near enough to fill the screen
     impact = { kind, x, y, colors, hot: colors.map(c => tint(c, .35)), start: lastNow, surge: lastNow, period: 60000 / bpm, big: true, beats: 0, seed: Math.random() * 1000 };
     if (kind === 'vortex') Object.assign(impact, { arms: Math.random() < .5 ? ARMS : -ARMS, K: between(1.8, 2.6), fill: between(.5, .62), drift: between(.18, .3), shape: outline(.08, .7) });
@@ -324,9 +320,16 @@
   function impactBeat(beat) {
     impact.beats++; impact.surge = lastNow; impact.big = beat === 1;
     if (impact.shards) for (const s of impact.shards) s.flash = Math.random() < (impact.big ? .5 : .3) ? 1 : 0; // a random handful of shards flare on each beat
-    return impact.beats < SOLO_BEATS;
+    if (impact.beats < IMPACT_BEATS + IMPACT_FADE) return true;
+    endImpact();
+    return false;
   }
-  function endImpact() { if (impact) { impact = null; delete body.dataset.impact; } }
+  function endImpact() {
+    if (!impact) return;
+    impact = null;
+    delete body.dataset.impact;
+    embers.fill(0);
+  }
   function stepImpact(now) {
     const w = impact, since = now - w.surge, b = w.beats + Math.min(1, since / w.period); // beats since the drop, smooth between beats
     if (b >= IMPACT_BEATS + IMPACT_FADE) { endImpact(); return; }
@@ -425,27 +428,13 @@
       const p = Math.max(0, (now - w.start) / w.dur);
       if (p >= 1) return false;
       const fade = Math.min(1, p * 14) * (1 - p) ** 1.2;
-      const radius = w.R * (.22 + .78 * easeOut(p));
-      const cos = Math.cos(w.phase), sin = Math.sin(w.phase);
+      const radius = w.R * (.08 + .92 * blast(p));
       for (let y = 0; y < crows; y++) for (let x = 0; x < ccols; x++) {
-        const dx = x + .5 - w.x, dy = y + .5 - w.y;
         const d = Math.max(0, shapeDist(w.shape, x, y, w.x, w.y, p));
-        if (d > radius) continue;
-        const edge = Math.min(1, (radius - d) / 3);
-        const r = d / Math.max(1, w.R);
-        let phase;
-        if (w.kind === 'flow') {
-          const along = (dx * cos + dy * sin) / w.R;
-          const across = (dy * cos - dx * sin) / w.R;
-          phase = 2.2 * along + .5 * Math.sin(across * 5 + w.direction * p * 3) - p * 1.1;
-        } else if (w.kind === 'ripple') {
-          phase = 2.3 * r - p * 1.4;
-        } else {
-          phase = 2.1 * r + w.direction * 2 * Math.atan2(dy, dx) / TAU - p * 1.2;
-        }
-        const crest = (.5 + .5 * Math.cos(TAU * phase)) ** 1.7;
-        gradientAt(w.stops, .15 + .8 * (.5 + .5 * Math.sin(TAU * (phase * .5 + r))), pulseRGB);
-        glow(x, y, pulseRGB, 1.3 * w.power * fade * edge * (.15 + .85 * crest));
+        if (d >= radius) continue;
+        const edge = Math.min(1, (radius - d) / 1.5);
+        gradientAt(w.stops, d / radius, pulseRGB);
+        glow(x, y, pulseRGB, 1.3 * w.power * fade * edge);
       }
       return true;
     });
@@ -465,7 +454,6 @@
     return !!availablePhraseSections(grid)?.some(section => section.role === 'drop' && section.start > previous && section.start <= key);
   }
   function beatClock(now, dt) {
-    if (!dropOn()) breakBeats = 0;
     const mosaic = mosaicOn(), allowed = dropsAllowed(), say = textValue => { if (mosaic) status(textValue); };
     if (!allowed) endImpact();
     if (!mosaic && !allowed) { lastKey = null; return; }
