@@ -231,17 +231,20 @@ function updateWords() {
 }
 requestAnimationFrame(updateWords);
 
-function update(next) { state = next; feedClocks(next); for (const track of Object.values(next.decks || {})) if (track?.title) ensureLyrics(track); const track = activeTrack(); setStatus(track ? (track.playing ? '' : 'Paused') : 'Waiting for deck', track ? 'live' : 'warn'); if (!track) { if (el.lyrics.dataset.empty) return; el.lyrics.dataset.empty = '1'; currentLyrics = undefined; displayedLyrics = undefined; el.track.textContent = 'Awaiting Rekordbox…'; el.lyrics.innerHTML = '<p class="notice">Waiting for a track in Rekordbox.</p>'; } else { delete el.lyrics.dataset.empty; render(); } }
+function update(next) { state = next; feedClocks(next); updateLocks(); for (const track of Object.values(next.decks || {})) if (track?.title) ensureLyrics(track); const track = activeTrack(); setStatus(track ? (track.playing ? '' : 'Paused') : 'Waiting for deck', track ? 'live' : 'warn'); if (!track) { if (el.lyrics.dataset.empty) return; el.lyrics.dataset.empty = '1'; currentLyrics = undefined; displayedLyrics = undefined; el.track.textContent = 'Awaiting Rekordbox…'; el.lyrics.innerHTML = '<p class="notice">Waiting for a track in Rekordbox.</p>'; } else { delete el.lyrics.dataset.empty; render(); } }
 // Deck state arrives ~30 times a second; only touch the DOM when the status changes.
 function setStatus(text, kind) { if (el.status.textContent !== text) el.status.textContent = text; if (el.status.className !== `status ${kind}`) el.status.className = `status ${kind}`; }
-const events = new EventSource('/events'); events.addEventListener('state', e => update(JSON.parse(e.data))); events.onerror = () => setStatus('Reconnecting', 'warn');
+const events = new EventSource('/events'); events.addEventListener('state', e => update(JSON.parse(e.data))); events.addEventListener('audio', e => onAudio(JSON.parse(e.data))); events.onerror = () => setStatus('Reconnecting', 'warn');
 setInterval(() => { if (!state) return; if (Date.now() - state.updatedAt > 3000) { setStatus('Waiting for Rekordbox', 'warn'); return; } render(); }, 180);
 function settings(open) { el.settings.hidden = !open; el.toggle.setAttribute('aria-expanded', String(open)); if (open) document.querySelector('#density-choice').focus(); else el.toggle.focus(); }
 el.toggle.addEventListener('click', () => settings(el.settings.hidden)); document.querySelector('#settings-close').addEventListener('click', () => settings(false));
 document.addEventListener('pointerdown', e => { if (!el.settings.hidden && !el.settings.contains(e.target) && !el.toggle.contains(e.target)) settings(false); });
 const choices = [...document.querySelectorAll('.theme-option')];
-function setTheme(theme) { if (!choices.some(button => button.dataset.choice === theme)) theme = 'geist'; document.body.dataset.theme = theme; choices.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.choice === theme))); try { localStorage.setItem('geist-theme', theme); } catch {} requestAnimationFrame(centerLine); }
+// The header button cycles only the moody themes; the louder party themes stay in Display settings.
+const moodyThemes = ['geist', 'dusk', 'crimson', 'velvet', 'wine', 'bruise', 'plum', 'ultraviolet', 'indigo', 'nightshade', 'steel'], themeCycle = document.querySelector('#theme-cycle'), themeName = document.querySelector('#theme-name');
+function setTheme(theme) { if (!choices.some(button => button.dataset.choice === theme)) theme = 'geist'; document.body.dataset.theme = theme; choices.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.choice === theme))); const name = choices.find(button => button.dataset.choice === theme).querySelector('strong').textContent; themeName.textContent = name; themeCycle.setAttribute('aria-label', `Color theme: ${name}. Switch to the next moody theme`); try { localStorage.setItem('geist-theme', theme); } catch {} requestAnimationFrame(centerLine); }
 choices.forEach(button => button.addEventListener('click', () => setTheme(button.dataset.choice)));
+themeCycle.addEventListener('click', () => setTheme(moodyThemes[(moodyThemes.indexOf(document.body.dataset.theme) + 1) % moodyThemes.length]));
 try { setTheme(localStorage.getItem('geist-theme') || 'geist'); } catch { setTheme('geist'); }
 const fontChoice = document.querySelector('#font-choice');
 const fontFamilies = { sans: 'Inter,ui-sans-serif,system-ui,sans-serif', serif: 'Georgia,serif', condensed: '"Arial Narrow","Helvetica Neue",sans-serif', mono: 'ui-monospace,"SF Mono",Menlo,monospace', rounded: '"Arial Rounded MT Bold","Trebuchet MS",sans-serif', geometric: 'Futura,"Century Gothic",sans-serif', classic: 'Baskerville,"Palatino Linotype",serif', slab: 'Rockwell,"Courier New",serif', display: 'Impact,"Arial Black",sans-serif', handwritten: '"Bradley Hand","Comic Sans MS",cursive', stencil: 'Stencil,"Arial Black",sans-serif', chalk: 'Chalkduster,"Marker Felt",fantasy', marker: '"Marker Felt","Comic Sans MS",cursive', script: '"Brush Script MT","Apple Chancery",cursive', retro: 'Cooper,"Cooper Black",Georgia,serif', typewriter: '"American Typewriter",Courier,monospace', orbitron: 'Orbitron,sans-serif', audiowide: 'Audiowide,sans-serif', michroma: 'Michroma,sans-serif', terminal: '"Share Tech Mono",monospace', lcd: 'VT323,monospace', arcade: '"Press Start 2P",monospace', tektur: '"Tektur",sans-serif', oxanium: '"Oxanium",sans-serif', aldrich: '"Aldrich",sans-serif', bruno: '"Bruno Ace SC",sans-serif', zendots: '"Zen Dots",sans-serif', wallpoet: '"Wallpoet",sans-serif', majormono: '"Major Mono Display",sans-serif', silkscreen: '"Silkscreen",sans-serif', monoton: '"Monoton",sans-serif', glitch: '"Rubik Glitch",sans-serif' };
@@ -313,7 +316,8 @@ effectsChoice.addEventListener('change', () => setEffects(effectsChoice.value));
 try { const effect = localStorage.getItem('geist-effects') || ''; if (effect.startsWith('trance-')) { localStorage.setItem('geist-trance', effect.slice(7)); localStorage.setItem('geist-effects', 'off'); } } catch {}
 try { if (!localStorage.getItem('geist-beat-strobe-v1')) { if (localStorage.getItem('geist-effects') === 'strobe') localStorage.setItem('geist-effects', 'off'); localStorage.setItem('geist-beat-strobe-v1', '1'); } setEffects(localStorage.getItem('geist-effects') || 'off'); } catch { setEffects('off'); }
 
-// Strobe: follows Rekordbox's analysed beat grid on a smoothed deck clock.
+// Strobe: follows Rekordbox's analysed beat grid, locked to the kicks in its audio when the
+// audio helper can hear them, and timed for when the frame is seen and the beat is heard.
 const strobe = { division: 1, intensity: .9, duty: .2, offsetMs: 0 };
 function strobeSetting(id, key, { parse, format, store, fallback, apply }) {
   const input = document.querySelector(`#${id}`), output = document.querySelector(`#${id}-value`);
@@ -327,23 +331,164 @@ strobeSetting('strobe-division', 'division', { parse: (value, fallback) => { con
 strobeSetting('strobe-intensity', 'intensity', { parse: clampNumber(15, 100, .01), format: value => `${value}%`, store: 'geist-strobe-intensity', fallback: 90, apply: value => document.body.style.setProperty('--strobe-intensity', value) });
 try { if (!localStorage.getItem('geist-strobe-length-v4')) { localStorage.removeItem('geist-strobe-length'); localStorage.setItem('geist-strobe-length-v4', '1'); } } catch {}
 strobeSetting('strobe-length', 'duty', { parse: clampNumber(2, 60, .01), format: value => `${value}%`, store: 'geist-strobe-length', fallback: 20 });
+// Speaker latency is now compensated automatically, so an old manual offset would count it twice.
+try { if (!localStorage.getItem('geist-strobe-offset-v2')) { localStorage.removeItem('geist-strobe-offset'); localStorage.setItem('geist-strobe-offset-v2', '1'); } } catch {}
 strobeSetting('strobe-offset', 'offsetMs', { parse: clampNumber(-300, 300), format: value => `${value > 0 ? '+' : ''}${value} ms`, store: 'geist-strobe-offset', fallback: 0 });
 
-// Rekordbox shows elapsed time in 0.1 s steps. Each sample bounds the deck's
-// true position; intersecting those bounds over time converges on a clock
-// accurate to a few milliseconds instead of jumping by up to 100 ms.
+// ---- Deck clock ----
+// Rekordbox's elapsed label truncates to 0.1 s and is sometimes redrawn late (it has been seen
+// holding a value for 200 ms), but it never shows a position the deck has not reached. So every
+// reading v taken at time s proves offset >= v - rate*s, and the clock follows the upper envelope
+// of those bounds over the last few seconds: late or frozen labels cannot drag it back.
 const clocks = {};
+const CLOCK_WINDOW_MS = 3000;
 function feedClocks(next) {
   const at = next.sampledAt || next.updatedAt;
   for (const [name, track] of Object.entries(next.decks || {})) {
     if (!track) { delete clocks[name]; continue; }
-    const rate = track.tempo || 1, c = clocks[name];
-    const lo = track.positionMs - at * rate - 8, hi = track.positionMs + 100 - at * rate + 8;
-    if (!track.playing || !c || c.rate !== rate || c.title !== track.title || lo > c.hi + 150 || hi < c.lo - 150) { clocks[name] = { lo, hi, rate, title: track.title, playing: track.playing }; continue; }
-    if (lo > c.hi) { c.lo = lo; c.hi = lo + 2; } else if (hi < c.lo) { c.hi = hi; c.lo = hi - 2; } else { c.lo = Math.max(c.lo, lo); c.hi = Math.min(c.hi, hi); }
+    const rate = track.tempo || 1, bound = track.positionMs - at * rate;
+    let c = clocks[name];
+    if (c && (!track.playing || !c.playing || c.rate !== rate || c.title !== track.title)) c = null;
+    // Far ahead is a jump forward (cue, beat jump). Far behind for ~0.1 s is a jump back or a loop:
+    // a frozen label falls behind by at most ~0.2 s.
+    if (c && bound > c.offset + 150) c = null;
+    if (c && bound + 100 < c.offset - 200) { if (++c.behind >= 3) c = null; } else if (c) c.behind = 0;
+    if (!c) { clocks[name] = { rate, title: track.title, playing: track.playing, bounds: [[at, bound]], label: track.positionMs, ticked: false, offset: bound + 50, behind: 0, since: at }; continue; }
+    if (track.positionMs !== c.label) { c.label = track.positionMs; c.ticked = true; }
+    c.bounds.push([at, bound]);
+    while (c.bounds[0][0] < at - CLOCK_WINDOW_MS) c.bounds.shift();
+    let top = -Infinity; for (const [, value] of c.bounds) if (value > top) top = value;
+    // Until the label first ticks, the one reading may be up to 100 ms old: use its midpoint.
+    c.offset = c.ticked ? top : top + 50;
   }
 }
-function deckTime(name, track) { const c = clocks[name]; return c?.playing ? (c.lo + c.hi) / 2 + Date.now() * c.rate : track.positionMs; }
+
+// ---- Speaker latency and audio lock ----
+// The audio helper (bridge/AudioClock.swift) reports the latency of the device Rekordbox plays
+// through (Bluetooth earbuds add ~270 ms) and the kicks it detects in Rekordbox's own output,
+// timestamped where the audio enters that device. A kick heard at T entered it at T - latency.
+// Locking the beat grid to those kicks frees the strobe from how promptly Rekordbox redraws
+// its time label; the label still says which beat it is.
+const audio = { output: null, tap: null, calibration: null, at: 0, onsets: [] };
+function outputLatencyMs() { return audio.output?.presentationMs ?? 0; }
+// How far Rekordbox's label runs ahead of the audio entering the device. Rekordbox already corrects
+// its display for the device's latency: measured on Bluetooth earbuds (273 ms), the label ran ~15 ms
+// ahead of what was heard, i.e. one device buffer plus Rekordbox's 128-frame buffer. The audio lock
+// measures what is left over and remembers it; a leftover bigger than 60 ms would be a lock on the
+// wrong beat, so it is never learned.
+const labelLead = { value: null, saved: null, savedAt: 0 };
+try { const stored = localStorage.getItem('geist-label-lead-residual'); if (stored !== null && Math.abs(Number(stored)) <= 60) labelLead.value = labelLead.saved = Number(stored); } catch {}
+function labelLeadModelMs() { const o = audio.output; return o ? (o.bufferFrames + 128) / o.sampleRate * 1000 - o.presentationMs : 0; }
+function labelLeadMs() { return labelLeadModelMs() + (labelLead.value ?? 0); }
+function nearestBeat(grid, track, x) {
+  const beats = grid.beats;
+  if (beats?.length >= 2) {
+    if (x <= beats[0].at) { const period = beats[1].at - beats[0].at; return beats[0].at - Math.round((beats[0].at - x) / period) * period; }
+    const i = lastBeat(beats, x), a = beats[i].at, b = beats[i + 1]?.at;
+    if (b === undefined) { const period = a - beats[i - 1].at; return a + Math.round((x - a) / period) * period; }
+    return x - a < b - x ? a : b;
+  }
+  const period = 60000 / baseBpm(track); return Math.round(x / period) * period; // same phase as flashAt's BPM fallback
+}
+const locks = {};
+const lockPosition = (lock, at) => lock.pos + lock.rate * (at - lock.at);
+function updateLocks() {
+  const now = Date.now();
+  for (const name of Object.keys(locks)) if (!clocks[name]?.playing) delete locks[name];
+  for (const [name, track] of Object.entries(state?.decks || {})) if (track?.bpm > 0 && clocks[name]?.playing) updateLock(name, track, clocks[name], now);
+}
+function updateLock(name, track, c, now) {
+  const grid = gridFor(track);
+  if (grid.beats === null) return;
+  let lock = locks[name];
+  if (lock && lock.title !== track.title) lock = null;
+  // A tempo change keeps the phase: re-anchor at the old rate, continue at the new one.
+  if (lock && lock.rate !== c.rate) { lock.pos = lockPosition(lock, now); lock.at = now; lock.rate = c.rate; }
+  // Rekordbox's label keeps a fixed relation to its own audio (measured stable to a few ms, nudges
+  // included), so it pins the beat phase to within the label clock's error. The kicks refine the
+  // phase only inside that window: some sections put their strongest bass hits ~50 ms off the beat,
+  // and those must not drag the lock with them.
+  const label = at => c.offset - labelLeadMs() + c.rate * at, gate = labelLead.value === null ? 22 : 18;
+  if (lock) {
+    // Outside the window means a cue, loop or jump the lock missed; right after the label clock saw one, act fast.
+    if (Math.abs(lockPosition(lock, now) - label(now)) > gate + 10) { lock.disagree ??= now; if (now - lock.disagree > (c.since > lock.since ? 100 : 1000)) lock = null; }
+    else lock.disagree = null;
+  }
+  locks[name] = lock ?? undefined;
+  // Kick phases relative to one fixed line (the label clock as it stands now), weighted by recency.
+  const from = Math.max(c.since, lock?.since ?? -Infinity, now - 4000), errors = [];
+  for (const onset of audio.onsets) {
+    if (onset.at < from || onset.at > now) continue;
+    const x = label(onset.at);
+    errors.push({ e: nearestBeat(grid, track, x) - x, w: onset.strength * onset.strength * Math.exp(-(now - onset.at) / 1500) }); // squared: kicks outweigh percussion
+  }
+  if (errors.length < 3) return;
+  const current = lock ? lockPosition(lock, now) - label(now) : 0, prior = lock ? 10 : 15;
+  let best = current, top = -1;
+  for (let e = -gate; e <= gate; e += .5) {
+    let value = 0; for (const item of errors) value += item.w * Math.exp(-((item.e - e) ** 2) / 72); // 6 ms kernel
+    value *= Math.exp(-((e - current) ** 2) / (2 * prior * prior));
+    if (value > top) { top = value; best = e; }
+  }
+  for (let k = 0; k < 4; k++) { let sw = 0, se = 0; for (const item of errors) { const g = item.w * Math.exp(-((item.e - best) ** 2) / 72); sw += g; se += g * item.e; } if (sw > 0) best = Math.max(-gate, Math.min(gate, se / sw)); }
+  let near = 0, total = 0, count = 0;
+  for (const item of errors) { total += item.w; if (Math.abs(item.e - best) <= 12) { near += item.w; count++; } }
+  const confidence = total ? near / total : 0;
+  if (lock) lock.confidence = confidence;
+  // Few kicks near the beat (a breakdown, or a section of off-beat bass), or a cluster pressing
+  // against the window's edge (it sits outside): hold the current phase.
+  if (count < (lock ? 3 : 4) || confidence < (lock ? .15 : .25) || Math.abs(best) > gate - 4) return;
+  const target = label(now) + best;
+  if (!lock) locks[name] = lock = { at: now, pos: target, rate: c.rate, title: track.title, since: c.since, confidence, disagree: null };
+  else { lock.pos = lockPosition(lock, now) + (target - lockPosition(lock, now)) * .6; lock.at = now; }
+  // Learn the label's leftover lead once both clocks have settled.
+  if (confidence >= .45 && c.ticked && now - c.since > 2000) {
+    const sample = c.offset + c.rate * now - lockPosition(lock, now) - labelLeadModelMs();
+    if (Math.abs(sample) <= 60) {
+      labelLead.value = (labelLead.value ?? 0) + (sample - (labelLead.value ?? 0)) * .03; // slow: no one section can move it far
+      if (labelLead.saved === null || (Math.abs(labelLead.value - labelLead.saved) > 2 && now - labelLead.savedAt > 5000)) { labelLead.saved = labelLead.value; labelLead.savedAt = now; try { localStorage.setItem('geist-label-lead-residual', labelLead.value.toFixed(1)); } catch {} }
+    }
+  }
+}
+function onAudio(message) {
+  if (message.output) audio.output = message.output; // keep the last known device if one report lacks it
+  if (message.tap) audio.tap = message.tap;
+  if ('calibration' in message) audio.calibration = message.calibration;
+  if ('output' in message || message.tap) audio.at = Date.now();
+  if (!message.onsets?.length) return;
+  for (const [at, strength] of message.onsets) if (Number.isFinite(at) && strength > 0) audio.onsets.push({ at, strength: Math.min(3, strength) });
+  audio.onsets.sort((a, b) => a.at - b.at); // reports can arrive out of order
+  const cut = Date.now() - 8000; while (audio.onsets.length && audio.onsets[0].at < cut) audio.onsets.shift();
+  updateLocks();
+}
+// Track position heard at wall time `at`.
+function deckTime(name, track, at = Date.now()) {
+  const c = clocks[name];
+  if (!c?.playing) return track.positionMs;
+  const lock = locks[name], entered = at - outputLatencyMs();
+  return lock ? lockPosition(lock, entered) : c.offset - labelLeadMs() + c.rate * entered;
+}
+// Wall time at which the frame being drawn now reaches the screen. Chrome shows a frame about two
+// refreshes after its animation callback; aiming at the middle of that refresh rounds each flash
+// edge to the nearest frame instead of always the next one.
+let frameMs = 1000 / 60, lastFrame = 0;
+function countFrame(ts) { if (lastFrame && ts - lastFrame < 100) frameMs += (ts - lastFrame - frameMs) * .05; lastFrame = ts; }
+function frameAt(ts = performance.now()) { return Date.now() + (ts - performance.now()) + 2.5 * frameMs; }
+// Beat-grid time for visual effects: what will be heard when this frame is seen, plus the manual nudge.
+function beatTime(name, track, at = frameAt()) { return deckTime(name, track, at) - strobe.offsetMs * (track.tempo || 1); }
+function syncNote(name) {
+  if (!audio.at) return 'Audio helper not running, so speaker latency is not compensated. Start it with npm run bridge.';
+  const out = audio.output, device = out ? `${out.device}: ${Math.round(outputLatencyMs())} ms speaker latency compensated` : 'Rekordbox output device not found';
+  if (Date.now() - audio.at > 4000) return `Audio helper stopped; using the last reading (${device}). Beat phase from Rekordbox's time display.`;
+  const lock = locks[name], fallback = `beat phase from Rekordbox's time display${labelLead.saved !== null ? ' with the offset learned from its audio' : ''}`;
+  if (lock) return `Locked to the kicks in Rekordbox's audio (${device}).`;
+  if (audio.tap?.state !== 'running') return `${device}. Audio lock unavailable${audio.tap?.detail ? ` (${audio.tap.detail})` : ''}; ${fallback}.`;
+  // Kicks are only used once the helper has measured how late its tap hears this device.
+  if (audio.calibration?.state === 'failed') return `${device}. Audio lock unavailable (${audio.calibration.detail}); ${fallback}.`;
+  if (audio.calibration?.state !== 'done') return `${device}. Measuring the audio tap's delay for this device; meanwhile ${fallback}.`;
+  if (audio.tap.silentMs > 3000 && clocks[name]?.playing) return `${device}. No audio reaches the beat detector: allow Geist Audio under Privacy & Security → Screen & System Audio Recording, then restart npm run bridge. Meanwhile ${fallback}.`;
+  return `${device}. Finding the kicks in Rekordbox's audio; meanwhile ${fallback}.`;
+}
 
 const grids = new Map();
 function baseBpm(track) { return track.tempo ? Math.round(track.bpm / track.tempo * 100) / 100 : track.bpm; }
@@ -351,13 +496,18 @@ function gridFor(track) {
   const key = `${track.artist}\u0000${track.title}`;
   let grid = grids.get(key);
   const stale = grid && (Math.abs(grid.durationMs - track.durationMs) > 1500 || (grid.beats?.length === 0 && Date.now() - grid.fetchedAt > 20000));
-  if (!grid || stale) {
-    grid = { durationMs: track.durationMs, fetchedAt: Date.now(), beats: null };
-    grids.set(key, grid);
+  // A track analysed without phrase analysis can be analysed again while it is loaded: ask again
+  // in the background, keeping the current grid until the answer arrives.
+  const recheck = grid && !stale && grid.beats?.length && !grid.sections?.length && !grid.loading && Date.now() - grid.fetchedAt > 20000;
+  if (!grid || stale) { grid = { durationMs: track.durationMs, fetchedAt: Date.now(), beats: null }; grids.set(key, grid); }
+  if (grid.beats === null && !grid.loading || recheck) {
+    const target = grid;
+    target.loading = true;
     fetch(`/api/beatgrid?${new URLSearchParams({ title: track.title, durationMs: track.durationMs, bpm: baseBpm(track) })}`)
-      .then(response => response.ok ? response.json() : { beats: [] })
-      .then(data => { let bar = -1; grid.beats = (data.beats || []).map(({ beat, at }) => { if (beat === 1) bar++; return { beat, at, bar }; }); grid.sections = phraseSections(data.phrases || []); grid.fetchedAt = Date.now(); })
-      .catch(() => { grid.beats = []; grid.fetchedAt = Date.now(); });
+      .then(response => response.ok ? response.json() : Promise.reject(new Error(`beatgrid ${response.status}`)))
+      .then(data => { let bar = -1; target.beats = (data.beats || []).map(({ beat, at }) => { if (beat === 1) bar++; return { beat, at, bar }; }); target.sections = phraseSections(data.phrases || []); target.estimated = phraseSections(data.estimatedPhrases || []); target.energy = data.energy || null; })
+      .catch(() => { target.beats ??= []; })
+      .finally(() => { target.loading = false; target.fetchedAt = Date.now(); });
   }
   return grid;
 }
@@ -373,58 +523,81 @@ function flashAt(beats, t, bpm) {
   let j = i; while (j >= 0 && i - j < every && !qualifies(beats[j])) j--;
   return j >= 0 && i - j < every && t - beats[j].at < length * every * strobe.duty;
 }
-// Dynamic strobe: reacts to Rekordbox's phrase analysis. Build-ups speed up,
-// the beat before a drop goes dark, and the drop lands with long, full-strength hits.
-// Without phrase data it follows an 8-bar pattern instead.
+// Dynamic strobe: follows the song's phrases (Rekordbox's phrase analysis, or phrases estimated from
+// its 3-band waveform) and what each beat actually holds. It flashes on every beat that has sound;
+// quiet parts flash softly so the drop lands brighter: build-ups speed up and black out on their last
+// beat, the drop opens with a long blinding hit that fades, each 8 bars of a drop hit again after a
+// short roll, and beats with no sound stay dark.
 function phraseSections(phrases) {
   const sections = [];
   for (const phrase of phrases) {
-    const last = sections.at(-1);
-    if (last && last.role === phrase.role && last.end === phrase.start) { last.end = phrase.end; last.fill = phrase.fill ?? last.fill; }
-    else sections.push({ ...phrase });
+    const last = sections.at(-1), fills = phrase.fill != null ? [[phrase.fill, phrase.end]] : [];
+    if (last && last.role === phrase.role && last.end === phrase.start) { last.end = phrase.end; last.fills.push(...fills); }
+    else sections.push({ start: phrase.start, end: phrase.end, role: phrase.role, fills });
   }
   sections.forEach((section, i) => { section.next = sections[i + 1]?.role; });
   return sections;
 }
-// Returns how this beat should flash: division (flashes per beat, or every Nth beat below 1), level and length multiplier.
-function dynamicPlan(sections, i, beat) {
+function availablePhraseSections(grid) { return grid.sections?.length ? grid.sections : grid.estimated?.length ? grid.estimated : null; }
+// How this beat flashes: division (flashes per beat, 0 for dark), level, length multiplier, hard
+// (full white with inverted lyrics) and decay (ms of fade after the flash).
+function dynamicPlan(grid, sections, i, beat) {
+  const e = grid.energy, known = e && i >= 0 && i < e.kick.length;
+  const kick = known ? e.kick[i] : 1, loud = known ? (e.low[i] + e.mid[i] + e.high[i]) / 3 : 1;
+  const silent = loud < .12, kicks = kick >= .3, down = beat.beat === 1;
   const section = sections?.find(item => i >= item.start && i < item.end);
   if (!section) {
-    const inBar = (beat.bar % 8 + 8) % 8, last = inBar === 7;
-    if (inBar === 0 && beat.beat === 1) return { division: 1, level: 1, length: 3, hard: true, label: '8-bar pattern: hit' };
-    if (last && beat.beat === 4) return { division: 0, label: '8-bar pattern: blackout' };
-    if (inBar >= 6) return { division: 2, level: .85, length: 1, label: '8-bar pattern: lift' };
-    return { division: 1, level: .7, length: 1, label: '8-bar pattern' };
+    // Without phrases, a steady beat: no made-up builds or drops.
+    if (silent) return { division: 0, label: 'Steady beat: silence' };
+    return { division: 1, level: down ? .8 : .55, length: down ? 1.4 : 1, label: 'Steady beat' };
   }
-  const pos = i - section.start, left = section.end - i, intoDrop = section.next === 'drop' && section.role !== 'drop';
-  if (intoDrop && left === 1) return { division: 0, label: 'Blackout before the drop' };
+  const pos = i - section.start, left = section.end - i, fill = section.fills?.find(([from, to]) => i >= from && i < to);
+  if (section.next === 'drop' && section.role !== 'drop' && left === 1) return { division: 0, label: 'Blackout before the drop' };
   if (section.role === 'drop') {
-    if (pos === 0) return { division: 1, level: 1, length: 4, hard: true, label: 'Drop!' };
-    if (pos < 4) return { division: 1, level: 1, length: 2, hard: true, label: 'Drop' };
-    if (pos % 32 === 0) return { division: 1, level: 1, length: 3, hard: true, label: 'Drop' };
-    return { division: 1, level: beat.beat === 1 ? 1 : .8, length: beat.beat === 1 ? 1.6 : 1, label: 'Drop' };
+    if (pos === 0) return { division: 1, level: 1, length: 4, hard: true, decay: 380, label: 'Drop!' };
+    if (silent) return { division: 0, label: 'Drop: gap' };
+    if (pos < 4) return { division: 1, level: 1, length: 2, hard: true, decay: 120, label: 'Drop' };
+    if (pos % 32 === 0) return { division: 1, level: 1, length: 3, hard: true, decay: 260, label: 'Drop: new phrase' };
+    // Roll into each new 8-bar phrase of the drop, or through its fill-in.
+    if ((pos % 32 >= 30 && left > 2) || fill) return { division: 2, level: 1, length: 1, hard: true, label: 'Drop: roll' };
+    if (down) return { division: 1, level: 1, length: pos % 16 === 0 ? 2.4 : 1.6, hard: true, decay: pos % 16 === 0 ? 160 : 90, label: 'Drop' };
+    if (known && kick < .15 && e.low[i] < .35) return { division: 1, level: .35, length: 1, label: 'Drop: no kick' };
+    return { division: 1, level: .75 + .25 * Math.min(1, kick), length: 1, label: 'Drop' };
   }
-  if (section.role === 'build' || (section.fill != null && i >= section.fill)) {
-    const division = left > 8 ? 1 : left > 4 ? 2 : 4;
-    return { division, level: .45 + .55 * Math.min(1, pos / Math.max(1, section.end - section.start)), length: 1, label: 'Build-up' };
+  if (section.role === 'build' || fill) {
+    if (silent) return { division: 0, label: 'Build-up: silence' };
+    // Every beat, then doubles in speed as the drop nears; brightens all the way.
+    const from = section.role === 'build' ? section.start : fill[0], level = .3 + .7 * (i - from + 1) / Math.max(1, section.end - from);
+    if (left <= 4) return { division: 4, level, length: 1, label: 'Build-up' };
+    if (left <= 8) return { division: 2, level, length: 1, label: 'Build-up' };
+    return { division: 1, level, length: 1, label: 'Build-up' };
   }
-  if (section.role === 'break') return { division: 1, level: .22, length: 1, label: 'Breakdown' };
-  if (section.role === 'verse') return { division: 1, level: .45, length: 1, label: 'Verse' };
-  return { division: 1, level: .32, length: 1, label: section.role === 'outro' ? 'Outro' : 'Intro' };
+  const name = { break: 'Breakdown', verse: 'Verse', outro: 'Outro' }[section.role] || 'Intro';
+  if (silent) return { division: 0, label: `${name}: silence` };
+  // Every beat, softly: breakdowns softest, verses brightest; beats with a kick and downbeats brighter.
+  // Stays below .5 even at full intensity, so quiet sections never invert the lyrics like a hard hit.
+  const base = section.role === 'verse' ? .4 : section.role === 'break' ? .2 : .28;
+  return { division: 1, level: (kicks ? base : base * .6) + (down ? .08 : 0), length: 1, label: name };
 }
 function dynamicFlash(grid, t, bpm) {
-  const period = 60000 / bpm, beats = grid.beats;
+  const period = 60000 / bpm, beats = grid.beats, sections = beats?.length ? availablePhraseSections(grid) : null;
   let i, beat, length;
   if (beats?.length && t >= beats[0].at) { i = lastBeat(beats, t); beat = beats[i]; length = beats[i + 1] ? beats[i + 1].at - beat.at : period; }
-  else { i = Math.floor(t / period); beat = { at: i * period, beat: ((i % 4) + 4) % 4 + 1, bar: Math.floor(i / 4) }; length = period; }
-  const plan = dynamicPlan(beats?.length ? grid.sections : null, i, beat), into = t - beat.at;
+  else { i = Math.floor(t / period); beat = { at: i * period, beat: ((i % 4) + 4) % 4 + 1, bar: Math.floor(i / 4) }; length = period; i = -1; }
+  const plan = dynamicPlan(grid, sections, i, beat);
   if (!plan.division) return { level: 0, plan };
   // Keep each flash short in absolute time so long hits still read as a strobe.
-  const maxOn = plan.hard ? 110 : 75, duty = Math.min(.5, strobe.duty * plan.length);
-  let on;
-  if (plan.division >= 1) { const step = length / plan.division; on = into % step < Math.min(step * duty, maxOn); }
-  else { const every = Math.round(1 / plan.division); const section = grid.sections?.find(item => i >= item.start && i < item.end); on = (i - (section?.start ?? 0)) % every === 0 && into < Math.min(length * every * duty, maxOn); }
-  return { level: on ? (plan.hard ? 1 : plan.level * strobe.intensity) : 0, plan };
+  const step = length / plan.division, since = (t - beat.at) % step;
+  const on = Math.min(step * Math.min(.5, strobe.duty * plan.length), plan.hard ? 110 : 75), peak = plan.hard ? 1 : plan.level * strobe.intensity;
+  if (since < on) return { level: peak, plan };
+  // Hits fade out like a blinder, and still leave a dark gap before the next flash.
+  if (plan.decay && since < step * .75) { const level = peak * Math.exp(-(since - on) / plan.decay); if (level >= .08) return { level, plan }; }
+  return { level: 0, plan };
+}
+function phraseSource(grid) {
+  if (grid.sections?.length) return '';
+  if (grid.estimated?.length) return ' (phrases estimated from the waveform: no Rekordbox phrase analysis for this track)';
+  return grid.beats?.length ? ' (no Rekordbox phrase analysis or waveform for this track)' : '';
 }
 let strobeLevel = '', strobeHard = false;
 const strobeNote = document.querySelector('#strobe-note');
@@ -441,24 +614,27 @@ function nextStrobeColor() {
 }
 strobeColorChoice.addEventListener('change', () => setStrobeColor(strobeColorChoice.value));
 try { setStrobeColor(localStorage.getItem('geist-strobe-color') || 'white'); } catch { setStrobeColor('white'); }
-function updateStrobe() {
+const syncStatus = document.querySelector('#sync-status');
+function updateStrobe(ts) {
+  countFrame(ts);
   const name = state?.activeDeck, track = state?.decks?.[name];
   const fresh = state && Date.now() - state.updatedAt <= 3000;
   let flash = false, note = 'Intense flashing. Waiting for a playing deck.';
   if (document.body.dataset.effects === 'strobe' && fresh && track?.playing && track.bpm > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const grid = gridFor(track), rate = track.tempo || 1;
-    const t = deckTime(name, track) - strobe.offsetMs * rate;
+    const grid = gridFor(track);
+    const t = beatTime(name, track, frameAt(ts));
     let division = strobe.division, level = strobe.intensity, phase = '';
-    if (division === 'dynamic') { const result = dynamicFlash(grid, t, baseBpm(track)); flash = result.level > 0; level = result.level; division = result.plan.division; phase = ` ${result.plan.label}${grid.sections?.length ? '' : ' (no Rekordbox phrase analysis)'}.`; }
+    if (division === 'dynamic') { const result = dynamicFlash(grid, t, baseBpm(track)); flash = result.level > 0; level = result.level; division = result.plan.division; phase = ` ${result.plan.label}${phraseSource(grid)}.`; }
     else flash = flashAt(grid.beats, t, baseBpm(track));
     const perSecond = track.bpm / 60 * division;
-    const source = grid.beats === null ? 'Finding beat grid…' : grid.beats.length ? 'Synced to Rekordbox beat grid.' : 'No analysed beat grid found; timing estimated from BPM.';
-    note = `${source}${phase} ${perSecond.toFixed(1)} flashes per second.${perSecond > 3 ? ' Above 3 per second can trigger photosensitive seizures.' : ''}`;
+    const source = grid.beats === null ? 'Finding beat grid…' : grid.beats.length ? 'Rekordbox beat grid.' : `No analysed beat grid found; beats spaced from BPM${locks[name] ? '' : ' with estimated phase'}.`;
+    note = `${source}${phase} ${syncNote(name)} ${perSecond.toFixed(1)} flashes per second.${perSecond > 3 ? ' Above 3 per second can trigger photosensitive seizures.' : ''}`;
     const value = String(Math.round(level * 100) / 100);
     if (value !== strobeLevel) { strobeLevel = value; document.body.style.setProperty('--strobe-intensity', value); }
     strobeHard = flash && level >= .5;
   }
   if (strobeNote.textContent !== note) strobeNote.textContent = note;
+  if (!el.settings.hidden) { const sync = syncNote(name); if (syncStatus.textContent !== sync) syncStatus.textContent = sync; }
   if (flash && !strobeWasOn) { const color = nextStrobeColor(); if (color) document.body.style.setProperty('--strobe-color', color); }
   strobeWasOn = flash;
   document.body.classList.toggle('strobe-flash', flash);

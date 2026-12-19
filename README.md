@@ -28,7 +28,7 @@ In a second terminal:
 npm run bridge
 ```
 
-Grant Geist Bridge Accessibility permissions in macOS when prompted.
+Grant Geist Bridge Accessibility permissions in macOS when prompted. Allow Geist Audio under System Audio Recording so beat effects can lock to Rekordbox’s audio.
 
 Open http://localhost:8787, move the window to your projector or external display, and press `F` for fullscreen.
 

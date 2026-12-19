@@ -15,6 +15,9 @@ const root = join(process.cwd(), 'public');
 const clients = new Set();
 const cache = new Map();
 let state = { activeDeck: 'A', decks: { A: null, B: null }, updatedAt: Date.now() };
+// Latest report from the audio helper (bridge/AudioClock.swift): Rekordbox's output device latency
+// and the state of its audio tap. Kick onsets are relayed to displays as they arrive, not stored.
+let audio = null;
 
 const demoTracks = [
   { artist: 'Daft Punk', title: 'One More Time', durationMs: 320000, positionMs: 53000, tempo: 1, playing: true, deck: 'A' },
@@ -25,10 +28,11 @@ if (process.env.GEIST_DEMO) {
   setInterval(() => { const now = Date.now(), elapsed = now - state.updatedAt; for (const deck of Object.values(state.decks)) if (deck?.playing) deck.positionMs += elapsed * deck.tempo; state.updatedAt = now; broadcast(); }, 1000);
 }
 
-function broadcast() {
-  const body = `event: state\ndata: ${JSON.stringify(state)}\n\n`;
+function broadcast(event = 'state', value = state) {
+  const body = `event: ${event}\ndata: ${JSON.stringify(value)}\n\n`;
   for (const res of clients) res.write(body);
 }
+const localOnly = req => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) && !req.headers.origin;
 function sendJson(res, code, value) {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(value));
@@ -78,6 +82,47 @@ async function localWordTimings(artist, title, durationMs) {
     if (error.code !== 'ENOENT') console.warn('Could not load local word timings:', error.message);
     return null;
   }
+}
+
+// Word timings measured on one recording whose words are a published lyric
+// (e.g. a flip that re-sings another song). The file stores only timings and
+// line indices into an LRCLIB record; the text is fetched from LRCLIB.
+async function referenceTimings(artist, title, durationMs) {
+  if (!(durationMs > 0 && Number.isFinite(durationMs))) return null;
+  let entries;
+  try {
+    entries = JSON.parse(await readFile(join(wordTimingDirectory, 'references.json'), 'utf8'));
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn('Could not load reference timings:', error.message);
+    return null;
+  }
+  const normalizeName = value => value?.normalize('NFC').trim().toLowerCase();
+  const entry = entries.find(item => normalizeName(item.artist) === normalizeName(artist) &&
+    normalizeName(item.title) === normalizeName(title) && Math.abs(item.durationMs - durationMs) <= 1000);
+  const id = entry?.lyrics?.lrclibId;
+  if (!Number.isInteger(id) || !Array.isArray(entry.lines)) return null;
+  const key = `lrclib-record:${id}`;
+  let text = cache.get(key);
+  if (!text) {
+    const response = await fetch(`https://lrclib.net/api/get/${id}`, { headers: { 'User-Agent': 'GEIST-Lyrics/0.1 (local DJ display)' } });
+    if (!response.ok) throw new Error(`LRCLIB returned ${response.status}`);
+    text = lrcLines((await response.json()).syncedLyrics).map(line => line.text);
+    cache.set(key, text);
+  }
+  const lines = [], words = [];
+  for (const [i, line] of entry.lines.entries()) {
+    const lineText = text[line.ref];
+    if (typeof lineText !== 'string' || !Number.isFinite(line.at)) throw new Error(`reference line ${i} does not match LRCLIB ${id}`);
+    lines.push({ at: line.at, text: lineText });
+    const tokens = lineText.split(/\s+/).filter(Boolean);
+    // A token count that differs from the measured words means the record changed: keep the line, estimate its words.
+    const measured = Array.isArray(line.words) && line.words.length === tokens.length ? line.words : null;
+    tokens.forEach((token, n) => words.push({ text: token, at: measured?.[n].at ?? line.at, verified: Boolean(measured?.[n].verified), line: i }));
+  }
+  const timeline = alignedTimeline({ lines, words, verified: entry.verified, lineShiftMs: entry.lineShiftMs });
+  if (!timeline) return null;
+  return { timedLines: timeline.timedLines, timedWords: timeline.timedWords, source: 'LRCLIB', wordSource: 'aligned-reference',
+    alignment: { state: 'done', verified: timeline.verified, reason: entry.measuredOn } };
 }
 
 function parseWordTimings(item, durationMs) {
@@ -193,6 +238,11 @@ async function lyrics(deckArtist, deckTitle, durationMs, bpm) {
   const local = await localWordTimings(artist, title, durationMs);
   if (local) return { ...local, wordSource: 'local' };
   const found = durationMs > 0 ? await findRecording(deckTitle, durationMs, bpm).catch(() => null) : null;
+  const reference = await referenceTimings(artist, title, durationMs).catch(error => { console.warn('Could not use reference timings:', error.message); return null; });
+  if (reference) {
+    if (found?.vocal && !found.ambiguous) reference.guidedWords = vocalGuidedWords(reference.timedLines, found.vocal, { splitWords: displayWords }).words;
+    return reference;
+  }
   const spotifyId = found && !found.ambiguous ? found.recording.match(/spotify:track:([A-Za-z0-9]+)/)?.[1] : null;
   const [published, amll, ncm, qq] = await Promise.all([
     publishedLyrics(artist, title, durationMs).catch(error => ({ source: 'LRCLIB', error: error.message })),
@@ -257,9 +307,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
     clients.add(res); res.write(`event: state\ndata: ${JSON.stringify(state)}\n\n`);
+    if (audio) res.write(`event: audio\ndata: ${JSON.stringify(audio)}\n\n`);
     req.on('close', () => clients.delete(res)); return;
   }
-  if (req.method === 'GET' && url.pathname === '/api/health') return sendJson(res, 200, { ok: true, mode: process.env.GEIST_DEMO ? 'demo' : 'bridge', stateAgeMs: Date.now() - state.updatedAt });
+  if (req.method === 'GET' && url.pathname === '/api/health') return sendJson(res, 200, { ok: true, mode: process.env.GEIST_DEMO ? 'demo' : 'bridge', stateAgeMs: Date.now() - state.updatedAt, audio: audio && { device: audio.output?.device ?? null, presentationMs: audio.output?.presentationMs ?? null, tap: audio.tap?.state ?? null, silentMs: audio.tap?.silentMs ?? null, ageMs: Date.now() - audio.receivedAt } });
   if (req.method === 'GET' && url.pathname === '/api/lyrics') {
     const artist = url.searchParams.get('artist'), title = url.searchParams.get('title');
     if (!title) return sendJson(res, 400, { error: 'title is required' });
@@ -270,8 +321,19 @@ const server = http.createServer(async (req, res) => {
     if (!title || !(durationMs > 0)) return sendJson(res, 400, { error: 'title and durationMs are required' });
     try { return sendJson(res, 200, (await beatGrid(title, durationMs, bpm)) || { beats: [] }); } catch (error) { return sendJson(res, 500, { error: error.message }); }
   }
+  if (req.method === 'POST' && url.pathname === '/api/audio') {
+    if (!localOnly(req)) return sendJson(res, 403, { error: 'local bridge only' });
+    let text = ''; for await (const chunk of req) text += chunk;
+    try {
+      const incoming = JSON.parse(text);
+      if (incoming.type !== 'audio' || (incoming.onsets && !Array.isArray(incoming.onsets))) throw new Error('invalid audio report');
+      const { onsets, ...status } = incoming;
+      if ('output' in status || 'tap' in status) audio = { ...audio, ...status, receivedAt: Date.now() };
+      broadcast('audio', incoming); return sendJson(res, 202, { ok: true });
+    } catch (error) { return sendJson(res, 400, { error: error.message }); }
+  }
   if (req.method === 'POST' && url.pathname === '/api/state') {
-    if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) || req.headers.origin) return sendJson(res, 403, { error: 'local bridge only' });
+    if (!localOnly(req)) return sendJson(res, 403, { error: 'local bridge only' });
     let text = ''; for await (const chunk of req) text += chunk;
     try {
       const incoming = JSON.parse(text);

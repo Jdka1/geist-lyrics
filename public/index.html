@@ -3,7 +3,7 @@
 <body data-theme="geist">
   <main id="stage" aria-live="polite">
     <div class="lasers" aria-hidden="true"><span style="--x:8%;--c:#00f0ff;--from:-55deg;--to:35deg;--d:2.6s;--delay:0s"></span><span style="--x:22%;--c:#ff2fd2;--from:40deg;--to:-30deg;--d:3.1s;--delay:-0.8s"></span><span style="--x:38%;--c:#39ff14;--from:-35deg;--to:50deg;--d:2.2s;--delay:-1.5s"></span><span style="--x:62%;--c:#00f0ff;--from:30deg;--to:-50deg;--d:2.8s;--delay:-0.4s"></span><span style="--x:78%;--c:#ff2fd2;--from:-40deg;--to:25deg;--d:3.4s;--delay:-2s"></span><span style="--x:92%;--c:#39ff14;--from:45deg;--to:-35deg;--d:2.4s;--delay:-1.1s"></span><span style="--x:15%;--c:#7a5cff;--from:150deg;--to:215deg;--d:3.6s;--delay:-0.6s" data-top></span><span style="--x:50%;--c:#ff2f5e;--from:210deg;--to:150deg;--d:2.9s;--delay:-1.9s" data-top></span><span style="--x:85%;--c:#00f0ff;--from:145deg;--to:205deg;--d:3.3s;--delay:-1.2s" data-top></span></div>
-    <header><span class="brand">GΞIST <i>LYRICS</i></span><div class="header-actions"><span id="status" class="status">CONNECTING</span><button id="settings-toggle" class="display-button" aria-label="Display settings" aria-expanded="false" aria-controls="settings">Display <span aria-hidden="true">＋</span></button></div></header>
+    <header><span class="brand">GΞIST <i>LYRICS</i></span><div class="header-actions"><span id="status" class="status">CONNECTING</span><button id="theme-cycle" class="theme-cycle" type="button" title="Next color theme"><span class="theme-dot" aria-hidden="true"></span><span id="theme-name">GΞIST</span></button><button id="settings-toggle" class="display-button" aria-label="Display settings" aria-expanded="false" aria-controls="settings">Display <span aria-hidden="true">＋</span></button></div></header>
     <section id="lyrics" class="lyrics"><p class="notice">Waiting for a track in Rekordbox.</p></section>
     <footer><div class="track-info"><span class="eyebrow">CURRENT SONG</span><span id="track" class="track">Awaiting Rekordbox…</span></div></footer>
   </main>
@@ -16,7 +16,8 @@
     <button id="sync-reset" class="sync-reset" type="button">Reset timing</button>
     <label class="setting-label" for="strobe-offset">STROBE SYNC <output id="strobe-offset-value">0 ms</output></label>
     <input id="strobe-offset" type="range" min="-300" max="300" step="5" value="0" aria-label="Strobe sync offset">
-    <p class="sync-hint">Applies to the strobe and mosaic lightning. Negative flashes earlier; positive flashes later.</p>
+    <p class="sync-hint">Speaker latency and beat phase are measured automatically; use this only for a slow screen or projector. Applies to the strobe and mosaic lightning. Negative flashes earlier; positive flashes later.</p>
+    <p id="sync-status" class="sync-hint" role="status"></p>
     <button id="strobe-offset-reset" class="sync-reset" type="button">Reset strobe sync</button>
     </details>
     <label class="setting-label" for="density-choice">LYRICS ON SCREEN</label>
@@ -24,7 +25,17 @@
     <details name="settings-section" class="settings-section"><summary>Colors</summary>
     <p class="setting-label">COLOR</p>
     <div class="theme-options" role="group" aria-label="Display style">
-      <button class="theme-option" data-choice="geist" aria-pressed="true"><span class="swatch swatch-geist">Aa</span><span><strong>GΞIST</strong><small>Clean &amp; electric</small></span></button>
+      <button class="theme-option" data-choice="geist" aria-pressed="true"><span class="swatch swatch-geist">Aa</span><span><strong>GΞIST</strong><small>Dark &amp; moody</small></span></button>
+      <button class="theme-option" data-choice="crimson" aria-pressed="false"><span class="swatch swatch-crimson">Aa</span><span><strong>Crimson</strong><small>Deep red, low light</small></span></button>
+      <button class="theme-option" data-choice="wine" aria-pressed="false"><span class="swatch swatch-wine">Aa</span><span><strong>Wine</strong><small>Dark rosé on black</small></span></button>
+      <button class="theme-option" data-choice="plum" aria-pressed="false"><span class="swatch swatch-plum">Aa</span><span><strong>Plum</strong><small>Smoky purple</small></span></button>
+      <button class="theme-option" data-choice="indigo" aria-pressed="false"><span class="swatch swatch-indigo">Aa</span><span><strong>Indigo</strong><small>Midnight blue-violet</small></span></button>
+      <button class="theme-option" data-choice="steel" aria-pressed="false"><span class="swatch swatch-steel">Aa</span><span><strong>Steel</strong><small>Cold blue-grey</small></span></button>
+      <button class="theme-option" data-choice="dusk" aria-pressed="false"><span class="swatch swatch-dusk">Aa</span><span><strong>Dusk</strong><small>Crimson into plum and indigo</small></span></button>
+      <button class="theme-option" data-choice="velvet" aria-pressed="false"><span class="swatch swatch-velvet">Aa</span><span><strong>Velvet</strong><small>Red, magenta and violet</small></span></button>
+      <button class="theme-option" data-choice="bruise" aria-pressed="false"><span class="swatch swatch-bruise">Aa</span><span><strong>Bruise</strong><small>Wine, violet and steel blue</small></span></button>
+      <button class="theme-option" data-choice="ultraviolet" aria-pressed="false"><span class="swatch swatch-ultraviolet">Aa</span><span><strong>Ultraviolet</strong><small>Violet, magenta and blue</small></span></button>
+      <button class="theme-option" data-choice="nightshade" aria-pressed="false"><span class="swatch swatch-nightshade">Aa</span><span><strong>Nightshade</strong><small>Indigo, crimson and steel</small></span></button>
       <button class="theme-option" data-choice="mono" aria-pressed="false"><span class="swatch swatch-mono">Aa</span><span><strong>Mono</strong><small>Pure black &amp; white</small></span></button>
       <button class="theme-option" data-choice="club" aria-pressed="false"><span class="swatch swatch-club">Aa</span><span><strong>Club</strong><small>Violet after dark</small></span></button>
       <button class="theme-option" data-choice="ember" aria-pressed="false"><span class="swatch swatch-ember">Aa</span><span><strong>Ember</strong><small>Warm, cinematic glow</small></span></button>
@@ -44,8 +55,8 @@
     <input id="pixel-size" type="range" min="4" max="24" step="1" value="9" aria-label="Pixel size">
     <button id="pixel-size-reset" class="sync-reset" type="button">Reset pixel size</button>
     <label class="setting-label" for="pixel-color">LYRIC PIXEL COLOR</label>
-    <select id="pixel-color" aria-label="Lyric pixel color"><option value="sweep">Sweep — blue, magenta, red</option><option value="accent">Theme accent</option><option value="white">White</option></select>
-    <p class="sync-hint">Uses the selected typeface, size and letter case. Pair with the Mosaic lightning party effect.</p>
+    <select id="pixel-color" aria-label="Lyric pixel color"><option value="sweep">Theme gradient</option><option value="accent">Theme accent, solid</option><option value="white">White</option></select>
+    <p class="sync-hint">The theme button in the header cycles the lyric pixel color. Uses the selected typeface, size and letter case. Pair with the Mosaic lightning party effect.</p>
     </div>
     </details>
     <details name="settings-section" class="settings-section"><summary>Party effects and strobe</summary>
@@ -58,7 +69,7 @@
     </div>
     <label class="setting-label" for="break-choice">DROP ANIMATIONS</label>
     <select id="break-choice" aria-label="Drop animations"><option value="animate">On — animate every drop</option><option value="off">Off</option></select>
-    <p class="sync-hint">Runs in Rekordbox drop phrases: dimmed behind the lyrics while someone sings, full screen when no one does. Intros, build-ups and breakdowns get none. Lyrics are always hidden while no one sings and appear as the singing starts.</p>
+    <p class="sync-hint">Uses Rekordbox drop phrases or estimates them from the track waveform: dimmed behind the lyrics while someone sings, full screen when no one does. Intros, build-ups and breakdowns get none. Lyrics are always hidden while no one sings and appear as the singing starts.</p>
     <p id="break-note" class="sync-hint" hidden></p>
     <label class="setting-label" for="effects-choice">PARTY EFFECT</label>
     <select id="effects-choice" aria-label="Party effect"><option value="off">Off</option><option value="pulse">Pulse — breathing emphasis</option><option value="flash">Color flash — slow color changes</option><option value="mosaic">Mosaic lightning — square LED tiles pulse on the beat</option><option value="strobe">Strobe — intense flashing lights on the beat</option></select>
@@ -66,7 +77,7 @@
     <div id="strobe-settings" hidden>
     <p id="strobe-note" class="sync-hint">Intense flashing.</p>
     <label class="setting-label" for="strobe-division">STROBE TIMING</label>
-    <select id="strobe-division" aria-label="Strobe timing"><option value="dynamic">Dynamic — builds, blackouts and drop hits</option><option value="0.125">Every 2 bars (1/8)</option><option value="0.25">Every bar (1/4)</option><option value="0.5">Half time (1/2)</option><option value="1">Every beat</option><option value="2">Double time (2x)</option><option value="4">Quadruple time (4x)</option></select>
+    <select id="strobe-division" aria-label="Strobe timing"><option value="dynamic">Dynamic — follows the song: builds, blackouts and drop hits</option><option value="0.125">Every 2 bars (1/8)</option><option value="0.25">Every bar (1/4)</option><option value="0.5">Half time (1/2)</option><option value="1">Every beat</option><option value="2">Double time (2x)</option><option value="4">Quadruple time (4x)</option></select>
     <label class="setting-label" for="strobe-color">STROBE COLOR</label>
     <select id="strobe-color" aria-label="Strobe color"><option value="white">White</option><option value="theme">Theme accent</option><option value="rainbow">Rainbow — next color each flash</option><option value="rgb">RGB — red, green, blue</option><option value="neon">Neon — pink, cyan, lime, violet</option><option value="random">Random — any bright color</option></select>
     <label class="setting-label" for="strobe-intensity">STROBE INTENSITY <output id="strobe-intensity-value">90%</output></label>

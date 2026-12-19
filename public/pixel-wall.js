@@ -1,7 +1,7 @@
 // Pixel wall and mosaic lightning, drawn on one canvas of square pixels.
 // Pixel wall: the whole screen is an LED grid. Lyrics are rasterized into that grid, so letters are made of lit pixels.
 // Mosaic lightning: panels of pixels (TILE x TILE) light up in bolts, bursts and sweeps on the beat, then fade.
-// Uses the deck clock and beat grid from app.js (state, deckTime, gridFor, lastBeat, baseBpm, strobe, el).
+// Uses the deck clock and beat grid from app.js (state, beatTime, gridFor, lastBeat, baseBpm, strobe, el).
 (() => {
   const body = document.body, stage = document.querySelector('#stage'), note = document.querySelector('#mosaic-note');
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
@@ -10,9 +10,26 @@
   const text = document.createElement('canvas'), tctx = text.getContext('2d', { willReadFrequently: true });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const TILE = 7; // 6 lit pixels plus a dark seam between panels
-  const palette = [[255, 20, 56], [255, 42, 110], [255, 63, 182], [210, 77, 255], [138, 91, 255], [79, 99, 255]];
-  const sweepStops = [[91, 107, 255], [180, 92, 255], [255, 63, 174], [255, 42, 70], [125, 92, 255]];
-  const BASE = 17; // unlit pixel level on the pixel wall
+  // Moody palette: deep crimson, wine, plum, violet and indigo. No neon pastels, cyan, amber or green.
+  const palette = [[200, 16, 44], [184, 26, 86], [160, 36, 136], [124, 44, 186], [88, 56, 205], [56, 66, 196]];
+  // Lyric pixel gradient for each moody theme (single-hue and multicoloured); the header theme button cycles them. Other themes use shades of their accent.
+  const themeSweeps = {
+    geist: [[91, 107, 255], [180, 92, 255], [232, 52, 150], [255, 42, 70], [125, 92, 255]],
+    crimson: [[255, 46, 72], [196, 18, 48], [240, 70, 104], [168, 22, 58], [226, 34, 60]],
+    wine: [[226, 74, 132], [164, 28, 88], [240, 96, 150], [140, 34, 104], [204, 52, 116]],
+    plum: [[196, 104, 236], [146, 48, 188], [222, 86, 196], [118, 58, 214], [172, 72, 220]],
+    indigo: [[104, 112, 255], [70, 66, 222], [134, 92, 255], [58, 88, 232], [92, 98, 246]],
+    steel: [[136, 170, 222], [82, 118, 190], [156, 184, 230], [96, 108, 204], [116, 146, 212]],
+    // Multicoloured: several moody hues across each line.
+    dusk: [[255, 44, 72], [196, 60, 200], [96, 96, 255], [150, 40, 190], [230, 40, 110]],
+    velvet: [[240, 36, 64], [222, 56, 160], [150, 76, 255], [196, 30, 118], [255, 58, 92]],
+    bruise: [[214, 52, 124], [140, 72, 246], [110, 152, 226], [176, 64, 210], [90, 90, 236]],
+    ultraviolet: [[160, 84, 255], [226, 48, 170], [84, 84, 255], [196, 88, 240], [250, 50, 118]],
+    nightshade: [[80, 90, 250], [230, 40, 64], [120, 156, 222], [190, 40, 130], [140, 70, 240]],
+  };
+  let sweepStops = themeSweeps.geist, themeKey = '';
+  const BASE = [15, 14, 20]; // unlit pixel colour on the pixel wall: near black with a cool tint
+  const SPARK = [120, 110, 170]; // dim lavender twinkles instead of white glitter
 
   let size = 9, colorMode = 'sweep', pixelOn = false;
   let dpr = 1, W = 0, H = 0, cols = 0, rows = 0, tcols = 0, trows = 0, image, noise, gapPattern;
@@ -38,7 +55,7 @@
     const pc = document.createElement('canvas'), p = pc.getContext('2d'), gap = Math.max(1, Math.round(s * .16));
     pc.width = pc.height = s; p.fillRect(s - gap, 0, gap, s); p.fillRect(0, s - gap, s, gap);
     gapPattern = ctx.createPattern(pc, 'repeat');
-    textKey = ''; tiles.clear(); sparks = []; ccols = Math.ceil(cols / BLOCK); crows = Math.ceil(rows / BLOCK); embers = new Float32Array(ccols * crows * 3); particles = []; waves = []; spokes = [];
+    textKey = ''; tiles.clear(); sparks = []; ccols = Math.ceil(cols / BLOCK); crows = Math.ceil(rows / BLOCK); embers = new Float32Array(ccols * crows * 3); particles = []; waves = [];
   }
 
   // ---- Lyrics rasterized into the grid ----
@@ -119,6 +136,18 @@
     probe.fillStyle = getComputedStyle(body).getPropertyValue('--accent').trim() || '#fff'; probe.fillRect(0, 0, 1, 1);
     accent = [...probe.getImageData(0, 0, 1, 1).data.slice(0, 3)];
   }
+  // Follow the theme: pick its gradient (or shades of its accent) and show it on the header button's swatch.
+  const themeButton = document.querySelector('#theme-cycle'), themeDot = themeButton.querySelector('.theme-dot');
+  function followTheme(now) {
+    const key = `${body.dataset.theme}|${colorMode}|${pixelOn}`;
+    if (key === themeKey) return; themeKey = key;
+    accentAt = 0; readAccent(now);
+    const shade = k => accent.map(c => Math.round(k > 1 ? c + (255 - c) * (k - 1) : c * k));
+    sweepStops = themeSweeps[body.dataset.theme] || [shade(1), shade(.62), shade(1.22), shade(.78), shade(.9)];
+    const css = c => `rgb(${c.join(',')})`, solid = colorMode === 'white' ? '#fff' : css(accent);
+    themeDot.style.background = !pixelOn ? '' : colorMode === 'sweep' ? `linear-gradient(135deg,${sweepStops.slice(0, 4).map(css).join(',')})` : solid;
+    themeButton.title = pixelOn ? 'Next lyric pixel color' : 'Next color theme';
+  }
 
   // ---- Mosaic lightning on panels of pixels ----
   const rand = n => Math.floor(Math.random() * n);
@@ -171,64 +200,219 @@
     } else if (Math.random() < .6) bolt(.7, base, now, null, 3 + rand(5));
     else burst(.65, base, now, 1 + rand(2));
   }
-  // ---- Instrumental-break animations ----
-  // Three chunky animations, all bursting from the middle of the screen outward on every beat:
-  // blob (a swelling blob), rings (shockwaves) and spokes (a rotating sunburst).
-  // A break switches to a different one every SWITCH_BEATS beats, so a break of more than 2 bars shows at least two.
-  // Everything is drawn on a coarse grid of BLOCK x BLOCK LED pixels into a glow buffer that fades, which leaves trails.
-  const BLOCK = 3, ANIMATIONS = ['blob', 'rings', 'spokes'], SWITCH_BEATS = 8;
-  const fireColors = [...palette, [0, 230, 255], [255, 190, 60], [110, 255, 150], [255, 255, 255]];
-  const pick = () => fireColors[rand(fireColors.length)], TAU = Math.PI * 2, WHITE = [255, 255, 255];
-  const reach = () => Math.hypot(ccols, crows) / 2; // centre to corner, in blocks
-  const easeOut = p => 1 - (1 - p) ** 2;
-  let waves = [], spokes = [], breakAnim = null, spokeTurn = 0;
+  // ---- Regular drop pulses ----
+  // Flowing, concentric and spiral waves on the chunky LED grid. Each audible beat gets a pulse,
+  // with its size and brightness shaped by the analysed waveform when available.
+  const CHUNK = 5, BLOCK = CHUNK + 1, ANIMATIONS = ['flow', 'ripple', 'spiral'], SWITCH_BEATS = 8;
+  const ORIGIN = .6;
+  const burstColors = [[0, 230, 255], [255, 190, 60], [110, 255, 150], [255, 42, 70], [180, 92, 255]];
+  const TAU = Math.PI * 2;
+  const between = (a, b) => a + Math.random() * (b - a);
+  const reach = () => Math.hypot(ccols, crows) / 2; // centre to corner, in chunks
+  // Explosive growth: very fast at first, then slowing sharply as it gets bigger (about 40% of the size in the first 10% of the time).
+  const blast = p => (1 - Math.exp(-5 * p)) / (1 - Math.exp(-5));
+  const hash = (x, y, seed) => { const n = Math.sin(x * 127.1 + y * 311.7 + seed) * 43758.5453; return n - Math.floor(n); }; // stable 0..1 per chunk
+  let waves = [], breakAnim = null;
+  const pulseRGB = [0, 0, 0];
   function middle(spread) { return [ccols * (.5 + (Math.random() - .5) * spread), crows * (.5 + (Math.random() - .5) * spread)]; }
   function deposit(x, y, c, v) {
     const xi = x | 0, yi = y | 0;
-    if (xi < 0 || yi < 0 || xi >= ccols || yi >= crows) return;
+    if (!(v > 0) || xi < 0 || yi < 0 || xi >= ccols || yi >= crows) return;
     const o = (yi * ccols + xi) * 3;
     embers[o] = Math.min(420, embers[o] + c[0] * v); embers[o + 1] = Math.min(420, embers[o + 1] + c[1] * v); embers[o + 2] = Math.min(420, embers[o + 2] + c[2] * v);
-    emberUntil = lastNow + 1500;
+    emberUntil = lastNow + 2000;
   }
   // Like deposit, but raises a block to a level instead of adding, so sweeping fronts can't saturate the screen.
+  // Both skip a NaN level, which would otherwise stick in the buffer as a black block.
   function glow(x, y, c, v) {
     const xi = x | 0, yi = y | 0;
-    if (xi < 0 || yi < 0 || xi >= ccols || yi >= crows) return;
+    if (!(v > 0) || xi < 0 || yi < 0 || xi >= ccols || yi >= crows) return;
     const o = (yi * ccols + xi) * 3;
     embers[o] = Math.max(embers[o], c[0] * v); embers[o + 1] = Math.max(embers[o + 1], c[1] * v); embers[o + 2] = Math.max(embers[o + 2], c[2] * v);
-    emberUntil = lastNow + 1500;
+    emberUntil = lastNow + 2000;
   }
-  function flash(x, y, c, radius) {
-    for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
-      const d = Math.hypot(dx, dy); if (d <= radius + .3) deposit(x + dx, y + dy, c, 1.6 * (1 - d / (radius + 1)));
+  // A random outline for one burst: lumpy (a few random harmonics that drift as it grows), stretched, tilted,
+  // round, square or diamond, with ragged chunk edges that stay fixed for the burst so they don't flicker.
+  function outline(lumpy, ragged, kinds = ['round']) {
+    const tilt = Math.random() * Math.PI;
+    return {
+      kind: kinds[rand(kinds.length)], stretch: between(.7, 1.45), seed: Math.random() * 1000, ragged: between(.4, 1) * ragged,
+      cos: Math.cos(tilt), sin: Math.sin(tilt),
+      lumps: Array.from({ length: 3 }, () => ({ k: 2 + rand(5), amp: between(.3, 1) * lumpy, phase: Math.random() * TAU, drift: between(-3, 3) })),
+    };
+  }
+  // Distance in chunks from a burst's origin to chunk (x, y), measured through its outline: inside when below the radius.
+  function shapeDist(s, x, y, ox, oy, p) {
+    const dx = x + .5 - ox, dy = y + .5 - oy;
+    const u = (dx * s.cos + dy * s.sin) / s.stretch, v = (dy * s.cos - dx * s.sin) * s.stretch, a = Math.atan2(v, u);
+    const d = s.kind === 'square' ? Math.max(Math.abs(u), Math.abs(v)) : s.kind === 'diamond' ? (Math.abs(u) + Math.abs(v)) * .75 : Math.hypot(u, v);
+    let r = 1; for (const l of s.lumps) r += l.amp * Math.sin(l.k * a + l.phase + l.drift * p);
+    return d / Math.max(.3, r) + (hash(x, y, s.seed) - .5) * s.ragged;
+  }
+  // A run of 3 palette colours, neighbours or every other one, going either way.
+  function paletteRun() {
+    const n = palette.length, step = 1 + rand(2), span = 2 * step, up = Math.random() < .5;
+    const start = up ? rand(n - span) : span + rand(n - span);
+    return [0, 1, 2].map(i => palette[start + (up ? i : -i) * step]);
+  }
+  function gradientAt(stops, t, out) {
+    const f = Math.min(.999, Math.max(0, t)) * (stops.length - 1), i = f | 0, k = f - i, a = stops[i], b = stops[i + 1];
+    for (let c = 0; c < 3; c++) out[c] = a[c] + (b[c] - a[c]) * k;
+  }
+  function breakBeat(beat, bpm, energy, index) {
+    if (breakBeats % SWITCH_BEATS === 0) {
+      const others = ANIMATIONS.filter(a => a !== breakAnim);
+      breakAnim = others[rand(others.length)];
+    }
+    breakBeats++;
+    const known = Number.isFinite(energy?.kick?.[index]) && Number.isFinite(energy?.low?.[index])
+      && Number.isFinite(energy?.mid?.[index]) && Number.isFinite(energy?.high?.[index]);
+    const loud = known ? (energy.low[index] + energy.mid[index] + energy.high[index]) / 3 : .7;
+    const kick = known ? energy.kick[index] : .7;
+    if (loud < .12) return;
+    const power = Math.min(1, .25 + .45 * loud + .35 * kick + (beat === 1 ? .12 : 0));
+    const [x, y] = middle(ORIGIN);
+    const period = 60000 / bpm;
+    const colors = paletteRun();
+    colors[1] = burstColors[rand(burstColors.length)];
+    waves.push({
+      kind: breakAnim, x, y, stops: colors, start: lastNow,
+      dur: period * (body.dataset.break === 'on' ? 1.15 : .85),
+      R: reach() * between(.7, 1.05) * (.65 + .35 * power),
+      power, shape: outline(.08, .45), phase: Math.random() * TAU,
+      direction: Math.random() < .5 ? -1 : 1,
+    });
+  }
+  // ---- The drop itself ----
+  // Full-strength impact on the first beat. Hypno (vortex) is the main animation,
+  // alternating with Tunnel and Shatter; the two secondary impacts take turns.
+  const IMPACT_BEATS = 6, IMPACT_FADE = 2, SOLO_BEATS = 4, ARMS = 3;
+  const PEAK = 1.5; // the opening flood; higher would bleach the colours towards white on the pixel wall
+  const IMPACTS = ['tunnel', 'shatter'];
+  const tint = (c, k) => c.map(v => v + (255 - v) * k); // pale tint of a colour, for the eye, cracks and shockwave
+  const easeOut = p => 1 - (1 - p) ** 3;
+  let impact = null, lastImpact = '', lastSecondary = '';
+  function nextImpact() {
+    if (lastImpact !== 'vortex') {
+      lastImpact = 'vortex';
+    } else {
+      const choices = IMPACTS.filter(kind => kind !== lastSecondary);
+      lastImpact = lastSecondary = choices[rand(choices.length)];
+    }
+    return lastImpact;
+  }
+  function dropImpact(bpm) {
+    const [x, y] = middle(.4), colors = paletteRun(), kind = nextImpact(); // never the exact centre, but near enough to fill the screen
+    impact = { kind, x, y, colors, hot: colors.map(c => tint(c, .35)), start: lastNow, surge: lastNow, period: 60000 / bpm, big: true, beats: 0, seed: Math.random() * 1000 };
+    if (kind === 'vortex') Object.assign(impact, { arms: Math.random() < .5 ? ARMS : -ARMS, K: between(1.8, 2.6), fill: between(.5, .62), drift: between(.18, .3), shape: outline(.08, .7) });
+    else if (kind === 'tunnel') {
+      const sides = [3, 4, 4, 6][rand(4)], dir = Math.random() < .5 ? 1 : -1;
+      Object.assign(impact, { sides, seg: TAU / sides, apothem: Math.cos(Math.PI / sides), tilt: Math.random() * TAU, twist: dir * between(.35, .7), spin: -dir * between(.08, .16),
+        stretch: between(.8, 1.25), K: between(2.2, 3), fill: between(.48, .6), drift: between(.22, .34) });
+    } else if (kind === 'shatter') {
+      // Glass shards: a Voronoi tiling of a few big shards around seeds that crowd a little towards the origin, so the
+      // shards near the hit are smaller. No seed at the origin itself, so a hole opens there first and light pours out.
+      // Each shard has its own brightness, like a facet of glass catching the light.
+      const R = reach() * 1.35, seeds = [];
+      for (let i = 9 + rand(3); i > 0; i--) { const r = R * Math.random() ** 1.15 + 1.5, a = Math.random() * TAU; seeds.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r }); }
+      impact.shards = seeds.map((p, i) => ({ ...p, c: colors[i % 3], rim: tint(colors[i % 3], .35), v: between(.6, 1), spin: between(-.22, .22), flash: 0 }));
+      impact.push = between(.035, .05);
+    }
+    body.dataset.impact = kind; // shows the canvas from this frame on, whatever data-drop says yet, and names the animation
+  }
+  // Called on each later beat. True while the impact still has the floor to itself.
+  function impactBeat(beat) {
+    impact.beats++; impact.surge = lastNow; impact.big = beat === 1;
+    if (impact.shards) for (const s of impact.shards) s.flash = Math.random() < (impact.big ? .5 : .3) ? 1 : 0; // a random handful of shards flare on each beat
+    return impact.beats < SOLO_BEATS;
+  }
+  function endImpact() { if (impact) { impact = null; delete body.dataset.impact; } }
+  function stepImpact(now) {
+    const w = impact, since = now - w.surge, b = w.beats + Math.min(1, since / w.period); // beats since the drop, smooth between beats
+    if (b >= IMPACT_BEATS + IMPACT_FADE) { endImpact(); return; }
+    const age = now - w.start, gone = Math.max(0, (b - IMPACT_BEATS) / IMPACT_FADE), R = reach();
+    const hit = Math.exp(-since / (w.period * .35)); // 1 on each beat, decaying through it
+    const level = Math.min(PEAK, (1 + (PEAK - 1) * Math.exp(-age / 900)) * (1 + (w.big ? .45 : .25) * hit)) * (1 - .4 * gone);
+    const flood = age < 110 ? 1 : Math.exp(-(age - 110) / 260); // 1 while the screen is one solid flood, falling as it opens
+    const lurch = w.beats + easeOut(Math.min(1, since / 170)); // jumps by one on every beat, quickly but not in one frame
+    const front = age < 520 ? R * 1.3 * blast(age / 520) : -9; // the pale shockwave
+    const args = [w, b, gone, R, hit, level, flood, lurch, front, age, since];
+    (steppers[w.kind] || stepVortex)(...args);
+  }
+  function stepVortex(w, b, gone, R, hit, level, flood, lurch, front, age) {
+    const fill = w.fill + (1 - w.fill) * flood; // a solid flood that opens into arms
+    const phase = w.drift * b + .3 * lurch; // steady pour plus a lurch on every beat
+    const eye = 1.2 + 1.4 * hit * (w.big ? 1 : .6) + 1.2 * Math.exp(-age / 250);
+    const hot = w.hot[w.beats % 3], s = w.shape;
+    for (let y = 0; y < crows; y++) for (let x = 0; x < ccols; x++) {
+      if (gone && hash(x, y, w.seed + 5) < gone) continue; // dissolving: chunks drop out in random order
+      const d = Math.max(0, shapeDist(s, x, y, w.x, w.y, b * .1)), dx = x + .5 - w.x, dy = y + .5 - w.y;
+      const a = Math.atan2((dy * s.cos - dx * s.sin) * s.stretch, (dx * s.cos + dy * s.sin) / s.stretch);
+      const ph = w.K * Math.log(1 + d) + w.arms * a / TAU - phase, band = Math.floor(ph), f = ph - band, c = w.colors[((band % 3) + 3) % 3];
+      if (Math.abs(d - front) < 1.1) glow(x, y, hot, 1);
+      else if (d < eye) glow(x, y, hot, Math.min(1, level));
+      else if (f < fill) glow(x, y, c, level * (.6 + .4 * Math.min(1, d / (R * .5))) * (.85 + .15 * (1 - f / fill))); // deeper is dimmer
+      else glow(x, y, c, .1 * level); // the gaps between arms stay faintly lit
     }
   }
-  // Blob: a solid chunky blob with a wobbly edge swells out from the middle, brightest at its rim, fading as it grows.
-  function blob(big) {
-    const [x, y] = middle(.25), c = pick();
-    waves.push({ kind: 'blob', x, y, c, start: lastNow, dur: big ? 800 : 650, size: big ? 1 : .7, wobble: [Math.random() * TAU, Math.random() * TAU, Math.random() * TAU] });
-    flash(x, y, WHITE, big ? 2 : 1);
+  // Tunnel: polygon "radius" of each chunk in a frame that twists with distance, mapped through a log so rings
+  // near the eye are packed tight and widen as they rush outward, like perspective.
+  function stepTunnel(w, b, gone, R, hit, level, flood, lurch, front, age) {
+    const fill = w.fill + (1 - w.fill) * flood;
+    const phase = w.drift * b + .45 * lurch, spin = w.tilt + w.spin * (b + 2 * lurch); // pour and lurch outward, spin a notch on every beat
+    const eye = 1 + 1.2 * hit * (w.big ? 1 : .6) + 1.4 * Math.exp(-age / 250), newest = w.hot[w.beats % 3];
+    const born = hit > .15 ? Math.floor(w.K * Math.log(1 + eye) - phase) + 1 : -Infinity; // the rings emerging from the eye on this beat
+    for (let y = 0; y < crows; y++) for (let x = 0; x < ccols; x++) {
+      if (gone && hash(x, y, w.seed + 5) < gone) continue;
+      const dx = (x + .5 - w.x) / w.stretch, dy = (y + .5 - w.y) * w.stretch, r = Math.hypot(dx, dy);
+      const a = Math.atan2(dy, dx) - spin - w.twist * Math.log(1 + r), m = ((a % w.seg) + w.seg) % w.seg - w.seg / 2;
+      const d = r * Math.cos(m) / w.apothem, ph = w.K * Math.log(1 + d) - phase, band = Math.floor(ph), f = ph - band;
+      const c = w.colors[((band % 3) + 3) % 3];
+      if (Math.abs(Math.hypot(x + .5 - w.x, y + .5 - w.y) - front) < 1.1) glow(x, y, newest, 1);
+      else if (d < eye) glow(x, y, newest, Math.min(1, level));
+      // The rings emerging on this beat flare pale, then cool to their colour as they move out.
+      else if (f < fill) glow(x, y, band <= born ? newest : c, level * (.62 + .38 * Math.min(1, d / (R * .5))));
+      else glow(x, y, c, .08 * level);
+    }
   }
-  // Rings: a thick round or square shockwave out to the screen edges.
-  function ring(big) {
-    const [x, y] = middle(.12), c = pick();
-    waves.push({ x, y, c, start: lastNow, dur: big ? 950 : 750, width: big ? 1.4 : 1, square: Math.random() < .5 });
-    flash(x, y, c, big ? 2 : 1);
+  // Shatter: each shard is its Voronoi cell pushed outward from the origin (scaled about it, so shards never overlap)
+  // and turned a little about its own seed. A chunk belongs to shard i when, moved back by that shard's motion, it
+  // lies in cell i. Cracks are the chunks next to a cell edge.
+  function stepShatter(w, b, gone, R, hit, level, flood, lurch, front, age) {
+    // A solid flood, then cracks, a first jolt apart within 300 ms, and a lurch outward on every beat.
+    const k = age < 110 ? 0 : w.push * (.5 * easeOut(Math.min(1, (age - 110) / 300)) + .35 * b + lurch), crack = age < 110 ? -1 : .5 + .3 * flood, list = w.shards;
+    const turn = list.map(s => { const t = s.spin * k * 2.2; return [Math.cos(t), Math.sin(t)]; });
+    for (let y = 0; y < crows; y++) for (let x = 0; x < ccols; x++) {
+      if (gone && hash(x, y, w.seed + 5) < gone) continue;
+      const px = x + .5, py = y + .5;
+      let hitShard = -1, edge = 0;
+      for (let i = 0; i < list.length && hitShard < 0; i++) {
+        const s = list[i], [cs, sn] = turn[i];
+        const ox = px - (s.x - w.x) * k - s.x, oy = py - (s.y - w.y) * k - s.y; // undo the push...
+        const qx = s.x + ox * cs + oy * sn, qy = s.y - ox * sn + oy * cs; // ...and the turn
+        const di = (qx - s.x) ** 2 + (qy - s.y) ** 2;
+        let near = Infinity, inside = true;
+        for (let j = 0; j < list.length; j++) {
+          if (j === i) continue;
+          const t = list[j], dj = (qx - t.x) ** 2 + (qy - t.y) ** 2;
+          if (dj < di) { inside = false; break; }
+          near = Math.min(near, (dj - di) / (2 * Math.hypot(t.x - s.x, t.y - s.y))); // distance to the edge shared with t
+        }
+        if (inside) { hitShard = i; edge = near; }
+      }
+      const dist = Math.hypot(px - w.x, py - w.y);
+      if (Math.abs(dist - front) < 1.1) { glow(x, y, w.hot[0], 1); continue; }
+      if (hitShard < 0) { glow(x, y, w.hot[1], level * (.05 + .7 * Math.exp(-dist / (R * .35)) * (.6 + .4 * hit))); continue; } // light through the gaps
+      const s = list[hitShard], flare = s.flash * hit;
+      if (edge < crack) glow(x, y, s.rim, Math.min(1, level) * (.8 + .2 * flood)); // pale crack along the shard's rim
+      else glow(x, y, s.c, level * s.v * (.7 + .3 * flood + .35 * flare) * (.82 + .18 * Math.min(1, edge / 4))); // a touch darker towards the rim
+    }
   }
-  // Spokes: rays fire from the centre to the edges; the sunburst turns a step each beat.
-  function spoke(big) {
-    spokeTurn += TAU / 36;
-    spokes.push({ x: ccols / 2, y: crows / 2, c: pick(), start: lastNow, dur: 650, count: big ? 14 : 10, turn: spokeTurn, width: big ? 1 : .75 });
-    flash(ccols / 2, crows / 2, WHITE, big ? 2 : 1);
-  }
-  function breakBeat(beat) {
-    if (breakBeats % SWITCH_BEATS === 0) { const others = ANIMATIONS.filter(a => a !== breakAnim); breakAnim = others[rand(others.length)]; }
-    breakBeats++;
-    const big = beat === 1;
-    if (breakAnim === 'blob') blob(big); else if (breakAnim === 'rings') ring(big); else spoke(big);
-  }
+  const steppers = { vortex: stepVortex, tunnel: stepTunnel, shatter: stepShatter };
   function stepBreak(dt, now) {
-    if (now < emberUntil) { const fade = Math.exp(-dt / 160); for (let i = 0; i < embers.length; i++) embers[i] *= fade; }
+    // Short trails; lingering is explicit per burst.
+    if (now < emberUntil) { const fade = Math.exp(-dt / 75); for (let i = 0; i < embers.length; i++) embers[i] *= fade; }
+    if (impact) stepImpact(now); // underneath: bursts drawn after it sit on top
     particles = particles.filter(p => {
       p.age += dt;
       const x0 = p.x, y0 = p.y, keep = Math.exp(-dt / p.drag);
@@ -238,53 +422,72 @@
       return k < 1 && p.x > -5 && p.y > -5 && p.x < ccols + 5 && p.y < crows + 5;
     });
     waves = waves.filter(w => {
-      const p = (now - w.start) / w.dur; if (p >= 1) return false;
-      if (w.kind === 'blob') {
-        const R = reach() * w.size * easeOut(p), [a, b, c] = w.wobble;
-        for (let y = 0; y < crows; y++) for (let x = 0; x < ccols; x++) {
-          const dx = x + .5 - w.x, dy = y + .5 - w.y, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
-          const edge = R * (1 + .13 * Math.sin(3 * ang + a + p * 2) + .08 * Math.sin(5 * ang + b - p * 3) + .05 * Math.sin(2 * ang + c));
-          if (d < edge) glow(x, y, w.c, (1 - p) * (.35 + .65 * (d / edge) ** 2));
+      const p = Math.max(0, (now - w.start) / w.dur);
+      if (p >= 1) return false;
+      const fade = Math.min(1, p * 14) * (1 - p) ** 1.2;
+      const radius = w.R * (.22 + .78 * easeOut(p));
+      const cos = Math.cos(w.phase), sin = Math.sin(w.phase);
+      for (let y = 0; y < crows; y++) for (let x = 0; x < ccols; x++) {
+        const dx = x + .5 - w.x, dy = y + .5 - w.y;
+        const d = Math.max(0, shapeDist(w.shape, x, y, w.x, w.y, p));
+        if (d > radius) continue;
+        const edge = Math.min(1, (radius - d) / 3);
+        const r = d / Math.max(1, w.R);
+        let phase;
+        if (w.kind === 'flow') {
+          const along = (dx * cos + dy * sin) / w.R;
+          const across = (dy * cos - dx * sin) / w.R;
+          phase = 2.2 * along + .5 * Math.sin(across * 5 + w.direction * p * 3) - p * 1.1;
+        } else if (w.kind === 'ripple') {
+          phase = 2.3 * r - p * 1.4;
+        } else {
+          phase = 2.1 * r + w.direction * 2 * Math.atan2(dy, dx) / TAU - p * 1.2;
         }
-        return true;
-      }
-      const R = reach() * 1.1 * easeOut(p), v = 1 - p * .4;
-      for (let y = 0; y < crows; y++) for (let x = 0; x < ccols; x++) {
-        const dx = x + .5 - w.x, dy = y + .5 - w.y, d = w.square ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy);
-        if (Math.abs(d - R) < w.width) glow(x, y, w.c, v);
-      }
-      return true;
-    });
-    spokes = spokes.filter(sp => {
-      const p = (now - sp.start) / sp.dur; if (p >= 1) return false;
-      const R = reach() * 1.15 * easeOut(p), gap = TAU / sp.count, v = 1 - p * .4;
-      for (let y = 0; y < crows; y++) for (let x = 0; x < ccols; x++) {
-        const dx = x + .5 - sp.x, dy = y + .5 - sp.y, d = Math.hypot(dx, dy);
-        if (d > R || d < R - 4) continue;
-        const m = (((Math.atan2(dy, dx) - sp.turn) % gap) + gap) % gap;
-        if (Math.min(m, gap - m) * d < sp.width) glow(x, y, sp.c, v);
+        const crest = (.5 + .5 * Math.cos(TAU * phase)) ** 1.7;
+        gradientAt(w.stops, .15 + .8 * (.5 + .5 * Math.sin(TAU * (phase * .5 + r))), pulseRGB);
+        glow(x, y, pulseRGB, 1.3 * w.power * fade * edge * (.15 + .85 * crest));
       }
       return true;
     });
   }
-  // The beat clock runs for the Mosaic lightning party effect and during drops (instrumental.js sets data-drop).
+  // The beat clock runs for the Mosaic lightning party effect and whenever drop animations are allowed, not just during
+  // drops (instrumental.js sets data-drop), so it is already counting when a drop's first beat arrives and the impact
+  // lands on that beat's frame.
   const dropOn = () => body.dataset.drop === 'on';
   const mosaicOn = () => body.dataset.effects === 'mosaic' || dropOn();
-  const BEHIND_LYRICS = .35; // drop animation brightness while lyrics are on screen
+  const dropChoice = document.querySelector('#break-choice');
+  const dropsAllowed = () => dropChoice.value === 'animate' && !reduced.matches;
+  const BEHIND_LYRICS = .4, FULL = 1.5; // drop animation brightness while lyrics are on screen, and with none (data-break)
   function status(textValue) { if (textValue !== message) { message = textValue; note.textContent = textValue; } }
+  // True when the beat clock has just stepped onto the first beat of a drop phrase (not jumped into one).
+  function dropStarts(grid, key, previous) {
+    if (typeof key !== 'number' || typeof previous !== 'number' || key <= previous || key - previous > 2) return false;
+    return !!availablePhraseSections(grid)?.some(section => section.role === 'drop' && section.start > previous && section.start <= key);
+  }
   function beatClock(now, dt) {
     if (!dropOn()) breakBeats = 0;
-    if (!mosaicOn()) { lastKey = null; return; }
-    if (reduced.matches) { status('Off: reduced motion is enabled on this device.'); lastKey = null; return; }
+    const mosaic = mosaicOn(), allowed = dropsAllowed(), say = textValue => { if (mosaic) status(textValue); };
+    if (!allowed) endImpact();
+    if (!mosaic && !allowed) { lastKey = null; return; }
+    if (reduced.matches) { say('Off: reduced motion is enabled on this device.'); lastKey = null; return; }
     const name = state?.activeDeck, track = state?.decks?.[name];
-    if (!(state && Date.now() - state.updatedAt <= 3000 && track?.playing && track.bpm > 0)) { status('Waiting for a playing deck.'); lastKey = null; return; }
+    if (!(state && Date.now() - state.updatedAt <= 3000 && track?.playing && track.bpm > 0)) { say('Waiting for a playing deck.'); lastKey = null; endImpact(); return; }
     const beats = gridFor(track), bpm = baseBpm(track);
-    const t = deckTime(name, track) - strobe.offsetMs * (track.tempo || 1);
+    const t = beatTime(name, track); // heard beat at the moment this frame is seen
     let key, beat;
-    if (beats.beats?.length && t >= beats.beats[0].at) { key = lastBeat(beats.beats, t); beat = beats.beats[key].beat; status('Pulses on the Rekordbox beat grid.'); }
-    else { const i = Math.floor(t / (60000 / bpm)); key = `bpm${i}`; beat = ((i % 4) + 4) % 4 + 1; status(beats.beats === null ? 'Finding beat grid… timing estimated from BPM.' : 'No analysed beat grid found; timing estimated from BPM.'); }
-    if (key !== lastKey) { if (lastKey !== null) { if (dropOn()) breakBeat(beat); else onBeat(beat, now); } lastKey = key; }
-    if (Math.random() < dt / 1000 * 14) sparks.push({ i: rand(cols * rows), born: now });
+    if (beats.beats?.length && t >= beats.beats[0].at) { key = lastBeat(beats.beats, t); beat = beats.beats[key].beat; say('Pulses on the Rekordbox beat grid.'); }
+    else { const i = Math.floor(t / (60000 / bpm)); key = `bpm${i}`; beat = ((i % 4) + 4) % 4 + 1; say(beats.beats === null ? 'Finding beat grid… timing estimated from BPM.' : 'No analysed beat grid found; timing estimated from BPM.'); }
+    if (key !== lastKey) {
+      if (impact && !(typeof key === 'number' && typeof lastKey === 'number' && key > lastKey && key - lastKey <= 2)) endImpact(); // a cue or jump
+      if (lastKey !== null) {
+        if (allowed && dropStarts(beats, key, lastKey)) dropImpact(track.bpm);
+        else if (impact && impactBeat(beat)) { /* the impact has the first bar to itself */ }
+        else if (dropOn()) breakBeat(beat, track.bpm, beats.energy, key);
+        else if (body.dataset.effects === 'mosaic') onBeat(beat, now);
+      }
+      lastKey = key;
+    }
+    if (mosaic && Math.random() < dt / 1000 * 14) sparks.push({ i: rand(cols * rows), born: now });
   }
 
   // ---- Pixel hypnotic backgrounds ----
@@ -348,11 +551,13 @@
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(100, now - lastNow); lastNow = now;
-    pixelOn = body.dataset.pixel === 'on';
+    pixelOn = body.dataset.pixel === 'on'; followTheme(now);
     beatClock(now, dt);
     if (!mosaicOn()) { tiles.clear(); sparks = []; }
-    if (particles.length || waves.length || spokes.length || lastNow < emberUntil) stepBreak(dt, now);
-    const glowing = lastNow < emberUntil, glowGain = body.dataset.break === 'on' ? 1 : BEHIND_LYRICS;
+    if (particles.length || waves.length || impact || lastNow < emberUntil) stepBreak(dt, now);
+    // The drop impact hits at full strength, then settles quickly to the behind-lyrics level.
+    const glowing = lastNow < emberUntil, gain = body.dataset.break === 'on' ? FULL : BEHIND_LYRICS;
+    const glowGain = impact ? gain + (FULL - gain) * Math.exp(-(now - impact.start) / 350) : gain;
     if (!pixelOn && !tiles.size && !sparks.length && !glowing) { if (drawn) { ctx.clearRect(0, 0, W, H); drawn = false; } return; }
     drawn = true;
     if (pixelOn) { rasterize(); if (colorMode === 'accent') readAccent(now); }
@@ -389,7 +594,7 @@
       for (let x = 0; x < cols; x++) {
         const i = y * cols + x, o = i * 4, n = noise[i];
         let r = 0, g = 0, b = 0;
-        if (pixelOn) r = g = b = BASE * n;
+        if (pixelOn) { r = BASE[0] * n; g = BASE[1] * n; b = BASE[2] * n; }
         if (trance) {
           trancePixel(trance, x, y, i, T, bg);
           if (hue) { const [R, G, B] = bg; bg[0] = R * hue[0] + G * hue[1] + B * hue[2]; bg[1] = R * hue[3] + G * hue[4] + B * hue[5]; bg[2] = R * hue[6] + G * hue[7] + B * hue[8]; }
@@ -409,9 +614,15 @@
           if ((trance || glowing) && !mainMask[i]) { r *= .3; g *= .3; b *= .3; } // dark outline around letters on a busy background
           if (mainMask[i]) { if (strobeInvert) r = g = b = 0; else { r = color[0] * v; g = color[1] * v; b = color[2] * v; } } else { r += color[0] * v; g += color[1] * v; b += color[2] * v; }
         }
-        if (glowing) { const e = (((y / BLOCK) | 0) * ccols + ((x / BLOCK) | 0)) * 3; r += embers[e] * glowGain; g += embers[e + 1] * glowGain; b += embers[e + 2] * glowGain; }
+        if (glowing && x % BLOCK !== CHUNK && y % BLOCK !== CHUNK) {
+          const e = (((y / BLOCK) | 0) * ccols + ((x / BLOCK) | 0)) * 3;
+          const gain = pixelOn && body.dataset.break !== 'on' && !impact
+            ? glowGain * (mainMask[i] ? .15 : nextMask[i] || halo[i] ? .4 : 1)
+            : glowGain;
+          r += embers[e] * gain; g += embers[e + 1] * gain; b += embers[e + 2] * gain;
+        }
         const spark = lit.get(i);
-        if (spark) { r += 255 * spark; g += 255 * spark; b += 255 * spark; }
+        if (spark) { r += SPARK[0] * spark; g += SPARK[1] * spark; b += SPARK[2] * spark; }
         if (pixelOn) { data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = 255; }
         else { const a = Math.max(r, g, b); if (a > 0) { const k = 255 / a; data[o] = r * k; data[o + 1] = g * k; data[o + 2] = b * k; } data[o + 3] = a; }
       }
@@ -433,6 +644,8 @@
   sizeSlider.addEventListener('input', () => setSize(sizeSlider.value));
   document.querySelector('#pixel-size-reset').addEventListener('click', () => setSize(9));
   colorChoice.addEventListener('change', () => setColor(colorChoice.value));
+  // In pixel mode the header theme button changes the lyric pixels, so leave White for the theme gradient.
+  themeButton.addEventListener('click', () => { if (body.dataset.pixel === 'on' && colorMode === 'white') setColor('sweep'); });
   addEventListener('resize', resize);
   setColor(load('geist-pixel-color', 'sweep')); setSize(load('geist-pixel-size', 9)); setPixel(load('geist-pixel', 'off'));
   requestAnimationFrame(frame);

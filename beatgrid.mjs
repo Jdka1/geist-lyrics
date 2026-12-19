@@ -3,10 +3,11 @@
 // for the PQTZ beat grid, .EXT for the exact duration). Rekordbox protects
 // streaming-track titles, so tracks are matched by exact duration and BPM,
 // preferring a local file whose name contains the title. Nothing leaves the machine.
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { parseVocalActivity } from './vocal-timing.mjs';
+import { beatEnergy, estimateSections, parseThreeBand } from './structure.mjs';
 
 const analysisRoot = process.env.GEIST_ANLZ_DIR || join(homedir(), 'Library', 'Pioneer', 'rekordbox', 'share', 'PIONEER', 'USBANLZ');
 
@@ -86,26 +87,34 @@ async function analysisFiles(dir, depth = 0) {
   return found;
 }
 
-let index = [], indexedAt = 0, building;
+let index = [], indexedAt = 0, indexedFiles = new Set(), building;
 async function buildIndex() {
-  const tracks = [];
-  for (const file of await analysisFiles(analysisRoot)) {
+  const tracks = [], started = Date.now(), files = await analysisFiles(analysisRoot);
+  for (const file of files) {
     try {
       const [dat, ext, ex2] = await Promise.all([readFile(file), readFile(file.replace(/\.DAT$/, '.EXT')).catch(() => null), readFile(file.replace(/\.DAT$/, '.2EX')).catch(() => null)]);
       const track = parseAnalysis(dat, ext);
       // .2EX names the exact recording (a file path or a streaming track ID)
       // and holds Rekordbox's vocal detection for it.
       if (ex2) Object.assign(track, recordingDetails(ex2));
-      if (track.beats.length >= 8) tracks.push(track);
+      if (track.beats.length >= 8) tracks.push(Object.assign(track, { file }));
     } catch {}
   }
-  index = tracks; indexedAt = Date.now();
+  index = tracks; indexedAt = started; indexedFiles = new Set(files);
 }
 async function refresh(force) {
   if (!force && indexedAt) return;
   if (force && Date.now() - indexedAt < 15000) return; // newly analysed tracks: rescan at most every 15 s
+  await rebuild();
+}
+async function rebuild() {
   building ??= buildIndex().finally(() => { building = undefined; });
   await building;
+}
+// Analysing a track again rewrites its analysis files or adds new ones.
+async function reanalysed(file) {
+  const times = await Promise.all(['.DAT', '.EXT', '.2EX'].map(ext => stat(file.replace(/\.DAT$/, ext)).then(info => info.mtimeMs, () => 0)));
+  return Math.max(...times) > indexedAt || (await analysisFiles(analysisRoot)).some(found => !indexedFiles.has(found));
 }
 
 const norm = text => String(text || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -122,7 +131,7 @@ function find(title, durationMs, bpm) {
     const named = name.length >= 3 && norm(basename(track.recording || track.path)).includes(name);
     return { track, gap, bpmGap, named };
   }).filter(item => item.gap <= 400 && item.bpmGap <= 0.06)
-    .sort((a, b) => (b.named - a.named) || (a.bpmGap - b.bpmGap) || (a.gap - b.gap));
+    .sort((a, b) => (b.named - a.named) || (a.bpmGap - b.bpmGap) || (a.gap - b.gap) || (!!b.track.phrases?.length - !!a.track.phrases?.length));
 }
 
 async function locate(title, durationMs, bpm) {
@@ -146,11 +155,29 @@ export async function findRecording(title, durationMs, bpm) {
 const results = new Map();
 export async function beatGrid(title, durationMs, bpm) {
   const key = `${norm(title)}\u0000${Math.round(durationMs / 100)}\u0000${bpm}`;
-  if (results.has(key)) return results.get(key);
+  const cached = results.get(key);
+  if (cached && (cached.result.phrases.length || Date.now() - cached.checkedAt < 15000)) return cached.result;
+  // No phrase analysis yet: the track may have been analysed again since (with phrase analysis
+  // switched on in Rekordbox), so look for newer analysis files at most every 15 s.
+  if (cached) {
+    cached.checkedAt = Date.now();
+    if (!await reanalysed(cached.file)) return cached.result;
+    await rebuild();
+  }
   const matches = await locate(title, durationMs, bpm);
   if (!matches.length) return null;
-  const best = matches[0];
-  const result = { beats: best.track.beats.map(({ beat, at }) => ({ beat, at })), phrases: best.track.phrases || [], candidates: matches.length, named: best.named };
-  results.set(key, result);
+  const best = matches[0], beats = best.track.beats, phrases = best.track.phrases || [];
+  const result = { beats: beats.map(({ beat, at }) => ({ beat, at })), phrases, candidates: matches.length, named: best.named };
+  // Each beat's kick and band energy from the 3-band waveform, and phrases estimated from it
+  // when Rekordbox has no phrase analysis for the track.
+  try {
+    let wave = null;
+    eachTag(await readFile(best.track.file.replace(/\.DAT$/, '.2EX')), (tag, section, headerLength) => { if (tag === 'PWV7') wave = parseThreeBand(section, headerLength); });
+    if (wave) {
+      result.energy = beatEnergy(wave, beats);
+      if (!phrases.length) result.estimatedPhrases = estimateSections(result.energy, beats);
+    }
+  } catch {}
+  results.set(key, { result, file: best.track.file, checkedAt: Date.now() });
   return result;
 }

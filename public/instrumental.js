@@ -2,12 +2,13 @@
 // - body[data-silent="on"]: no one is singing (before the first line, a long gap
 //   between lines, after the last line). Lyrics are off screen in every mode and
 //   appear only as the singing starts; nothing is previewed early.
-// - body[data-drop="on"]: the deck is in a Rekordbox "drop" phrase. pixel-wall.js
+// - body[data-drop="on"]: the deck is in a drop phrase. pixel-wall.js
 //   runs the drop animations, dimmed behind the lyrics while someone sings.
-// - body[data-break="on"]: a drop with no one singing. Full-strength animation.
-// Intros, build-ups, breakdowns and outros get no animations. Without phrase
-// analysis there are none, and the settings note says so.
-// Uses app.js globals (state, currentLyrics, displayedLyrics, activeTrack,
+// - body[data-break="on"]: a drop with no lyric on screen (no one singing, or the
+//   track has no lyrics). Full-strength animation.
+// Intros, build-ups, breakdowns and outros get no animations. When Rekordbox has no phrase
+// analysis, use the waveform estimates and label them in the settings.
+// Uses app.js globals (state, el, currentLyrics, displayedLyrics, activeTrack,
 // position, deckTime, gridFor, lastBeat).
 (() => {
   const body = document.body, choice = document.querySelector('#break-choice'), note = document.querySelector('#break-note');
@@ -37,21 +38,27 @@
   function phraseRole(track) {
     const grid = gridFor(track);
     if (grid.beats === null) return { missing: 'Finding Rekordbox phrase analysis…' };
-    if (!grid.beats?.length || !grid.sections?.length) return { missing: 'No Rekordbox phrase analysis for this track, so drop animations are off.' };
-    const i = lastBeat(grid.beats, deckTime(state.activeDeck, track));
-    return { role: grid.sections.find(section => i >= section.start && i < section.end)?.role || 'unanalysed part' };
+    const sections = availablePhraseSections(grid);
+    if (!grid.beats?.length || !sections) return { missing: 'No phrase analysis or waveform estimate for this track. Drop animations are off.' };
+    const i = lastBeat(grid.beats, beatTime(state.activeDeck, track)); // the visual beat clock, so data-drop flips with pixel-wall.js's drop impact
+    return { role: sections.find(section => i >= section.start && i < section.end)?.role || 'unanalysed part', estimated: sections === grid.estimated };
   }
+  // A sung line or word is showing (not a notice such as "No time-synced lyrics").
+  const lyricShowing = () => !!el.lyrics.querySelector('.line.current, .word-display .word-main')?.textContent.trim();
   function evaluate() {
     const track = activeTrack();
-    if (!state || !track?.title) return { silent: false, drop: false, text: '' };
-    const quiet = silent(track), off = text => ({ silent: quiet, drop: false, text });
+    if (!state || !track?.title) return { silent: false, drop: false, bare: false, text: '' };
+    const quiet = silent(track), off = text => ({ silent: quiet, drop: false, bare: false, text });
     if (choice.value !== 'animate') return off('');
     if (reduced.matches) return off('Off: reduced motion is enabled on this device.');
     if (Date.now() - state.updatedAt > 3000 || !track.playing) return off('Waiting for a playing deck.');
     const phrase = phraseRole(track);
     if (phrase.missing) return off(phrase.missing);
-    if (phrase.role !== 'drop') return off(`Now: ${phrase.role}. Animations wait for a drop.`);
-    return { silent: quiet, drop: true, text: quiet ? 'Now: drop with no vocals. Full animation.' : 'Now: drop. Animating behind the lyrics.' };
+    const source = phrase.estimated ? ' (waveform estimate)' : '';
+    if (phrase.role !== 'drop') return off(`Now: ${phrase.role}. Animations wait for a drop.${source}`);
+    if (quiet) return { silent: true, drop: true, bare: true, text: `Now: drop with no vocals. Full animation.${source}` };
+    if (!lyricShowing()) return { silent: false, drop: true, bare: true, text: `Now: drop with no lyrics on screen. Full animation.${source}` };
+    return { silent: false, drop: true, bare: false, text: `Now: drop. Animating behind the lyrics.${source}` };
   }
   const flag = (name, value) => { if (value) body.dataset[name] = 'on'; else delete body.dataset[name]; };
   let quiet = false, drop = false, brk = false, shown = null;
@@ -59,7 +66,7 @@
     const result = evaluate();
     if (result.silent !== quiet) flag('silent', quiet = result.silent);
     if (result.drop !== drop) flag('drop', drop = result.drop);
-    if ((result.drop && result.silent) !== brk) flag('break', brk = result.drop && result.silent);
+    if (result.bare !== brk) flag('break', brk = result.bare);
     if (result.text !== shown) { shown = result.text; note.textContent = result.text; note.hidden = !result.text; }
     requestAnimationFrame(tick);
   }
