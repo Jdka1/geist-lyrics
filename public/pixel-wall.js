@@ -279,18 +279,20 @@
     const power = Math.min(1, .25 + .45 * loud + .35 * kick + (beat === 1 ? .12 : 0));
     const [x, y] = middle(ORIGIN);
     const period = 60000 / bpm;
-    const colorIndex = rand(burstColors.length);
-    const accent = burstColors[colorIndex];
-    const outer = burstColors[(colorIndex + 1 + rand(burstColors.length - 1)) % burstColors.length];
-    const colors = [tint(accent, between(.08, .27)), accent, outer];
+    const accent = burstColors[rand(burstColors.length)];
+    const remaining = burstColors.filter(color => color !== accent);
+    const midColor = remaining.splice(rand(remaining.length), 1)[0];
+    const outer = remaining[rand(remaining.length)];
+    const colors = [tint(accent, .1), midColor, outer];
     const bare = body.dataset.break === 'on';
     const shape = outline(between(.12, .3), between(.5, 1.5));
     shape.stretch = between(.55, 1.75);
     waves.push({
       x, y, stops: colors, start: lastNow,
-      dur: period * (bare ? between(1.8, 2.5) : between(1.25, 1.7)),
-      R: reach() * between(.65, 1.3) * (.65 + .35 * power),
-      power, shape, gradient: between(.7, 1.6),
+      dur: period * (bare ? between(1.4, 1.9) : between(1, 1.3)),
+      R: reach() * between(.5, 1.075) * (.65 + .35 * power),
+      power, shape, gradient: between(.8, 1.3),
+      angle: Math.random() * TAU, drift: between(-1.6, 1.6),
     });
   }
   // ---- The drop itself ----
@@ -443,14 +445,19 @@
     waves = waves.filter(w => {
       const p = Math.max(0, (now - w.start) / w.dur);
       if (p >= 1) return false;
-      const fade = Math.min(1, p * 20) * (1 - Math.max(0, (p - .2) / .8)) ** .85;
-      const radius = w.R * (.08 + .92 * blast(Math.min(1, p / .65)));
+      const fade = Math.min(1, p * 17) * (1 - Math.max(0, (p - .1) / .9)) ** 1.05;
+      const radius = w.R * (.08 + .92 * blast(Math.min(1, p / .825)));
+      const angle = w.angle + w.drift * p;
+      const cos = Math.cos(angle), sin = Math.sin(angle);
       for (let y = 0; y < crows; y++) for (let x = 0; x < ccols; x++) {
         const d = Math.max(0, shapeDist(w.shape, x, y, w.x, w.y, p));
         if (d >= radius) continue;
         const edge = Math.min(1, (radius - d) / 1.5);
-        gradientAt(w.stops, (d / radius) ** w.gradient, pulseRGB);
-        paintBlob(x, y, pulseRGB, 1.75 * w.power * fade * edge);
+        // A broad, curved wash shifts across the surface as the filled blob expands.
+        const along = ((x + .5 - w.x) * cos + (y + .5 - w.y) * sin) / radius;
+        const t = Math.min(1, Math.max(0, .42 + .55 * along + .16 * (d / radius)));
+        gradientAt(w.stops, t ** w.gradient, pulseRGB);
+        paintBlob(x, y, pulseRGB, 1.5 * w.power * fade * edge);
       }
       return true;
     });
